@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 UTC = dt.timezone.utc
 MAX_BODY = 65536
+COLLECTOR_MAX_AGE_MINUTES = 75
 
 
 class CheckError(Exception):
@@ -92,9 +93,9 @@ def check(target, now):
         # last_attempt_at advances after both successful and failed source polls.
         # Source degradation is handled by the existing internal monitoring.
         try:
-            fresh(payload.get('last_attempt_at'), now, 900)
+            fresh(payload.get('last_attempt_at'), now, COLLECTOR_MAX_AGE_MINUTES * 60)
         except CheckError:
-            raise CheckError('Нет свежего запуска сборщика за последние 15 минут') from None
+            raise CheckError(f'Нет свежего запуска сборщика за последние {COLLECTOR_MAX_AGE_MINUTES} минут') from None
 
 
 def advance(state, healthy, reason, now):

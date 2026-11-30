@@ -51,11 +51,11 @@ class MonitorTest(unittest.TestCase):
         target = {'url': 'https://site.test/', 'heartbeat_url': 'https://site.test/heartbeat', 'token': 'secret'}
         now = monitor.timestamp('2026-11-03T12:00:00Z')
         payload = {'schema_version': '1.0', 'source': 'igoldyrev-collector', 'enabled': True,
-                   'generated_at': '2026-11-03T12:00:00Z', 'last_attempt_at': '2026-11-03T11:55:00Z'}
+                   'generated_at': '2026-11-03T12:00:00Z', 'last_attempt_at': '2026-11-03T11:01:00Z'}
         with patch.object(monitor, 'request', side_effect=[None, payload]):
             monitor.check(target, now)
         for updates in ({'enabled': False}, {'last_attempt_at': None},
-                        {'last_attempt_at': '2026-11-03T11:45:00Z'}, {'source': 'wrong'},
+                        {'last_attempt_at': '2026-11-03T10:45:00Z'}, {'source': 'wrong'},
                         {'generated_at': '2026-11-03T11:50:00Z'}):
             with self.subTest(updates=updates), patch.object(monitor, 'request', side_effect=[None, payload | updates]):
                 with self.assertRaises(monitor.CheckError):
