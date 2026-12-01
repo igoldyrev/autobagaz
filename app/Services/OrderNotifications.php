@@ -48,6 +48,35 @@ class OrderNotifications
         }
     }
 
+    public function recordPaymentConfirmation(Order $order, bool $test, bool $requiresReview): bool
+    {
+        try {
+            $recipients = $this->managerRecipients();
+        } catch (InvalidArgumentException) {
+            Log::warning('Payment confirmation email skipped: no valid manager recipients.', ['order_id' => $order->id]);
+
+            return false;
+        }
+
+        $snapshot = [
+            'number' => $order->number,
+            'amount' => $order->paid_amount,
+            'paid_at' => $order->paid_at->toIso8601String(),
+            'test' => $test,
+            'requires_review' => $requiresReview,
+        ];
+        foreach ($recipients as $recipient) {
+            OrderNotification::query()->create([
+                'order_id' => $order->id,
+                'type' => OrderNotification::PAYMENT_CONFIRMED,
+                'recipient' => $recipient,
+                'payload' => $snapshot,
+            ]);
+        }
+
+        return true;
+    }
+
     public function recordStatusChange(Order $order, string $previousStatus): ?OrderNotification
     {
         $type = OrderNotification::STATUS_TYPES[$order->status] ?? null;

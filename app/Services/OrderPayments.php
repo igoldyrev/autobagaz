@@ -9,9 +9,9 @@ use Illuminate\Validation\ValidationException;
 /** Integration boundary: call only with a verified payment retrieved from the provider. */
 class OrderPayments
 {
-    public function confirm(Order $order, string $provider, string $reference, string $amount, string $currency = 'RUB'): void
+    public function confirm(Order $order, string $provider, string $reference, string $amount, string $currency = 'RUB', ?bool $test = null): void
     {
-        $this->record($order, $provider, $reference, $amount, $currency, 'captured');
+        $this->record($order, $provider, $reference, $amount, $currency, 'captured', $test);
     }
 
     public function refund(Order $order, string $provider, string $reference, string $amount, string $currency = 'RUB'): void
@@ -19,12 +19,12 @@ class OrderPayments
         $this->record($order, $provider, $reference, $amount, $currency, 'refunded');
     }
 
-    private function record(Order $order, string $provider, string $reference, string $amount, string $currency, string $type): void
+    private function record(Order $order, string $provider, string $reference, string $amount, string $currency, string $type, ?bool $test = null): void
     {
         if (! in_array($provider, ['sberbank', 'yookassa'], true) || $reference === '' || strlen($reference) > 128 || $currency !== 'RUB' || ! preg_match('/^\d{1,10}\.\d{2}$/D', $amount)) {
             $this->fail('Некорректное подтверждение платёжного провайдера.');
         }
-        DB::transaction(function () use ($order, $provider, $reference, $amount, $type) {
+        DB::transaction(function () use ($order, $provider, $reference, $amount, $type, $test) {
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
             $event = DB::table('order_payment_events')->where(compact('provider', 'reference', 'type'))->first();
             if ($event) {
@@ -58,8 +58,12 @@ class OrderPayments
                     $locked->reservations()->where('state', 'active')->where('expires_at', '>', now())->update(['state' => 'paid', 'expires_at' => null]);
                 }
                 $reservations->log($locked, 'Оплата подтверждена провайдером. Статус: «Оплачен». Сумма: '.$amount.' ₽. Действующий резерв сохранён до выдачи.');
-                if ($locked->isClosed() || $locked->reservation_expires_at->lessThanOrEqualTo(now())) {
+                $requiresReview = $locked->isClosed() || $locked->reservation_expires_at->lessThanOrEqualTo(now());
+                if ($requiresReview) {
                     $reservations->log($locked, 'Оплата получена после истечения резерва или закрытия заказа. Требуется проверка менеджером; чужие резервы не затронуты.');
+                }
+                if ($provider === 'yookassa' && $test !== null && app(OrderNotifications::class)->recordPaymentConfirmation($locked, $test, $requiresReview)) {
+                    DB::afterCommit(fn () => app(OrderNotifications::class)->dispatchPending(orderId: $locked->id));
                 }
             } else {
                 $locked->forceFill(['payment_status' => 'refunded'])->save();

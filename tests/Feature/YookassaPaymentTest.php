@@ -2,12 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendOrderNotification;
+use App\Mail\OrderPaid;
 use App\Models\Order;
+use App\Models\OrderNotification;
 use App\Models\Product;
 use App\Models\YookassaPayment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class YookassaPaymentTest extends TestCase
@@ -27,6 +32,8 @@ class YookassaPaymentTest extends TestCase
     public function test_payment_is_created_once_and_confirmed_on_return(): void
     {
         $this->configureYookassa();
+        Mail::fake();
+        config(['orders.notification_emails' => 'store@example.test, STORE@example.test']);
         $order = $this->order();
         $status = 'pending';
         Http::fake([
@@ -57,14 +64,32 @@ class YookassaPaymentTest extends TestCase
             && ! str_contains($request['confirmation']['return_url'], $order->access_token));
         Http::assertSentCount(2);
         $this->assertSame('unpaid', $order->fresh()->payment_status);
+        Mail::assertNotSent(OrderPaid::class);
 
         $status = 'succeeded';
         $this->get($payment->return_url.'?status=canceled')->assertRedirect($order->customerUrl());
         $this->get($payment->return_url)->assertRedirect($order->customerUrl());
+        $this->artisan('orders:sync-yookassa')->assertSuccessful();
         $this->get($order->customerUrl())->assertOk()
             ->assertSee('<strong class="order-payment__status">Оплачен</strong>', false)
             ->assertDontSee('>Оплатить</button>', false);
         $this->assertDatabaseCount('order_payment_events', 1);
+        $notification = OrderNotification::query()->where('type', OrderNotification::PAYMENT_CONFIRMED)->sole();
+        $this->assertNotNull($notification->sent_at);
+        (new SendOrderNotification($notification->id))->handle();
+        Mail::assertSent(OrderPaid::class, 1);
+        Mail::assertSent(OrderPaid::class, function (OrderPaid $mail) use ($order): bool {
+            $mail->build();
+            $this->assertSame('Заказ AB-TEST оплачен', $mail->subject);
+            $html = $mail->render();
+            $this->assertStringContainsString('100,00 ₽', $html);
+            $this->assertStringContainsString($order->fresh()->paid_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i'), $html);
+            $this->assertStringContainsString(route('admin.orders.show', $order), $html);
+            $this->assertStringContainsString('Свяжитесь с покупателем', $html);
+            $this->assertStringNotContainsString($order->access_token, $html);
+
+            return $mail->hasTo('store@example.test');
+        });
     }
 
     public function test_thanks_payment_only_starts_for_the_order_bound_to_the_form_and_session(): void
@@ -84,15 +109,61 @@ class YookassaPaymentTest extends TestCase
     public function test_scheduler_checks_payment_even_if_the_buyer_does_not_return(): void
     {
         $this->configureYookassa();
+        Mail::fake();
+        config(['orders.notification_emails' => 'store@example.test']);
         $order = $this->order();
         Http::fake([
             self::API => fn () => Http::response($this->providerPayment('pending')),
-            self::API.'/*' => fn () => Http::response($this->providerPayment('succeeded')),
+            self::API.'/*' => fn () => Http::response($this->providerPayment('succeeded', test: true)),
         ]);
 
         $this->post($this->payUrl($order))->assertRedirect(self::CHECKOUT_URL);
         $this->artisan('orders:sync-yookassa')->assertSuccessful();
         $this->assertSame('paid', $order->fresh()->payment_status);
+        Mail::assertSent(OrderPaid::class, function (OrderPaid $mail): bool {
+            $mail->build();
+            $this->assertSame('[Тест] Заказ AB-TEST оплачен', $mail->subject);
+            $html = $mail->render();
+            $this->assertStringContainsString('Тестовая оплата.', $html);
+            $this->assertStringNotContainsString('Свяжитесь с покупателем', $html);
+
+            return $mail->hasTo('store@example.test');
+        });
+    }
+
+    public function test_payment_notification_is_discarded_when_outer_transaction_rolls_back(): void
+    {
+        $this->configureYookassa();
+        Mail::fake();
+        config(['orders.notification_emails' => 'store@example.test']);
+        $order = $this->order();
+        Http::fake([self::API => fn () => Http::response($this->providerPayment('succeeded'))]);
+
+        DB::beginTransaction();
+        $this->post($this->payUrl($order))->assertRedirect($order->customerUrl());
+        $this->assertDatabaseHas('order_notifications', [
+            'order_id' => $order->id, 'type' => OrderNotification::PAYMENT_CONFIRMED, 'queued_at' => null,
+        ]);
+        Mail::assertNotSent(OrderPaid::class);
+        DB::rollBack();
+
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
+        $this->assertDatabaseCount('order_notifications', 0);
+        Mail::assertNotSent(OrderPaid::class);
+    }
+
+    public function test_invalid_manager_recipient_does_not_block_payment_confirmation(): void
+    {
+        $this->configureYookassa();
+        Mail::fake();
+        config(['orders.notification_emails' => 'invalid-address']);
+        $order = $this->order();
+        Http::fake([self::API => fn () => Http::response($this->providerPayment('succeeded'))]);
+
+        $this->post($this->payUrl($order))->assertRedirect($order->customerUrl());
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertDatabaseCount('order_notifications', 0);
+        Mail::assertNotSent(OrderPaid::class);
     }
 
     public function test_timeout_reuses_the_same_attempt_and_a_mismatched_payment_is_rejected(): void
@@ -242,11 +313,12 @@ class YookassaPaymentTest extends TestCase
         return route('checkout.payment.start', ['order' => $order->access_token]);
     }
 
-    private function providerPayment(string $status): array
+    private function providerPayment(string $status, bool $test = false): array
     {
         return [
             'id' => self::PAYMENT_ID,
             'status' => $status,
+            'test' => $test,
             'paid' => $status === 'succeeded',
             'amount' => ['value' => '100.00', 'currency' => 'RUB'],
             'recipient' => ['account_id' => '100500'],

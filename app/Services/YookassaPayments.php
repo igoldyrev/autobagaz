@@ -115,7 +115,8 @@ class YookassaPayments
                     if ($order->acceptedTermsVersion?->id !== $payment->order_terms_version_id) {
                         throw ValidationException::withMessages(['payment' => 'Условия заказа изменились.']);
                     }
-                    app(OrderPayments::class)->confirm($order, 'yookassa', $id, $payment->amount);
+                    $test = $data['test'] ?? null;
+                    app(OrderPayments::class)->confirm($order, 'yookassa', $id, $payment->amount, test: is_bool($test) ? $test : null);
                     $payment->status = 'succeeded';
                 } catch (ValidationException) {
                     $this->markForReview($payment, $order);
