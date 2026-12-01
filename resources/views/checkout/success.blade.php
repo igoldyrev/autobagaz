@@ -44,13 +44,15 @@
         @include('orders._reservation', ['customerView' => true])
         @include('checkout._order-receiving', ['receivingTitle' => 'Получение', 'receivingTerms' => $acceptedTerms])
         @if ($acceptedTerms)
-            <h2>Согласованные условия № {{ $acceptedTerms->version }}</h2>
-            <p>Вы подтвердили эту версию {{ $acceptedTerms->accepted_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}.</p>
-            @include('orders._terms-details', ['terms' => $acceptedTerms, 'hideItems' => true, 'hideComparison' => true, 'customerView' => true])
+            <section class="order-terms-panel" aria-labelledby="accepted-order-terms">
+                <h2 id="accepted-order-terms">Согласованные условия <span class="order-terms-panel__version">№ {{ $acceptedTerms->version }}</span></h2>
+                <p class="order-note">Вы подтвердили эту версию <time datetime="{{ $acceptedTerms->accepted_at->toIso8601String() }}">{{ $acceptedTerms->accepted_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}</time>.</p>
+                @include('orders._terms-details', ['terms' => $acceptedTerms, 'hideItems' => true, 'hideComparison' => true, 'customerView' => true])
+            </section>
         @endif
         @if ($latestTerms && ! $latestTerms->accepted_at)
-            <div class="order-proposal-heading">
-                <h2>Предложение менеджера <span class="order-proposal-heading__version">№ {{ $latestTerms->version }}</span></h2>
+            <div class="order-terms-panel">
+                <h2>Предложение менеджера <span class="order-terms-panel__version">№ {{ $latestTerms->version }}</span></h2>
                 <p class="order-note">Проверьте состав, стоимость, сроки, получение и порядок оплаты.</p>
             </div>
             @if ($acceptedTerms)<p>До вашего подтверждения новых условий сохраняется согласованная версия № {{ $acceptedTerms->version }}.</p>@endif

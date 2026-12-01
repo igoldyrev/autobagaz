@@ -224,7 +224,7 @@ class AdminOrderTermsTest extends TestCase
             ->assertSessionDoesntHaveErrors();
         $this->assertSame($before, $accepted->fresh()->getAttributes());
         $this->assertNull($order->termsVersions()->first()->accepted_at);
-        $this->get($order->customerUrl())->assertSee('Согласованные условия № 1');
+        $this->get($order->customerUrl())->assertSeeText('Согласованные условия № 1');
     }
 
     public function test_original_policy_is_rendered_from_the_saved_snapshot_and_legacy_orders_are_marked(): void

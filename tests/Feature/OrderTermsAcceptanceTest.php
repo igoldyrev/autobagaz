@@ -38,7 +38,7 @@ class OrderTermsAcceptanceTest extends TestCase
         $this->assertSame('customer_link', $terms->fresh()->accepted_via);
         $this->assertSame($before, $order->fresh()->getAttributes());
         $this->assertSame(1, $this->acceptanceLogs());
-        $this->get($order->customerUrl())->assertSee('Согласованные условия № 1')->assertDontSee('Подтвердить условия')
+        $this->get($order->customerUrl())->assertSeeText('Согласованные условия № 1')->assertDontSee('Подтвердить условия')
             ->assertSeeInOrder(['aria-label="Получение"', '<strong>Доставка</strong>', 'Адрес доставки',
                 '20,05 ₽', 'Одна отправка после поступления'], false)
             ->assertDontSee('aria-label="Получение по предложению"', false);
@@ -94,14 +94,14 @@ class OrderTermsAcceptanceTest extends TestCase
         $this->assertSame('69.85', $second->goods_difference);
         $this->assertSame('10.05', $second->delivery_difference);
         $this->assertSame('79.90', $second->total_difference);
-        $this->get($order->customerUrl())->assertSee('Согласованные условия № 1')
+        $this->get($order->customerUrl())->assertSeeText('Согласованные условия № 1')
             ->assertSeeText('Предложение менеджера № 2')->assertSee('+79,90 ₽');
         $this->post($this->acceptUrl($order), ['version' => 2, 'accept_terms' => '1'])->assertSessionDoesntHaveErrors();
         $this->assertNotNull($second->fresh()->accepted_at);
         $this->assertSame($original, $first->fresh()->getAttributes());
         $this->assertSame('200.30', $order->fresh()->total);
         $this->assertSame(2, $order->items()->first()->quantity);
-        $this->get($order->customerUrl())->assertSee('Согласованные условия № 2')->assertDontSee('Подтвердить условия');
+        $this->get($order->customerUrl())->assertSeeText('Согласованные условия № 2')->assertDontSee('Подтвердить условия');
     }
 
     public function test_replacement_uses_catalog_snapshot_and_keeps_original_items_and_negative_difference(): void
