@@ -56,6 +56,16 @@ class Order extends Model
         return $this->hasMany(OrderReservation::class);
     }
 
+    public function paymentEvents(): HasMany
+    {
+        return $this->hasMany(OrderPaymentEvent::class);
+    }
+
+    public function yookassaPayments(): HasMany
+    {
+        return $this->hasMany(YookassaPayment::class);
+    }
+
     public function paymentLabel(): string
     {
         return ['unpaid' => 'Не оплачен', 'paid' => 'Оплачен', 'refunded' => 'Оплата возвращена'][$this->payment_status] ?? $this->payment_status;

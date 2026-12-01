@@ -70,6 +70,7 @@
                 @endforeach
                 <p class="order-customer-link"><a href="{{ $order->customerUrl() }}">Открыть страницу покупателя</a><br><span>Передайте эту ссылку покупателю, если нужно согласовать замену или новые условия.</span></p>
             </div>
+            @include('admin.orders._payment-history')
             @include('admin.orders._terms')
             @include('admin.partials.processing-history')
         </main>

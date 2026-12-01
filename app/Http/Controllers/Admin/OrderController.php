@@ -75,6 +75,10 @@ class OrderController extends Controller
             'history' => app(OrderWorkflow::class)->history($order),
             'latestTerms' => $order->termsVersions()->first(),
             'acceptedTerms' => $order->acceptedTermsVersion,
+            'paymentEvents' => $order->paymentEvents()->latest()->latest('id')
+                ->get(['type', 'provider', 'amount', 'created_at', 'reference']),
+            'paymentAttempts' => $order->yookassaPayments()->latest()->latest('id')
+                ->get(['status', 'amount', 'created_at', 'request_id', 'payment_id']),
         ]);
     }
 

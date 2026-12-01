@@ -7,12 +7,15 @@ use App\Mail\OrderPaid;
 use App\Models\Order;
 use App\Models\OrderNotification;
 use App\Models\Product;
+use App\Models\User;
 use App\Models\YookassaPayment;
+use App\Services\OrderPayments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class YookassaPaymentTest extends TestCase
@@ -231,7 +234,41 @@ class YookassaPaymentTest extends TestCase
         $this->assertDatabaseHas('order_payment_events', [
             'order_id' => $order->id, 'provider' => 'yookassa', 'reference' => self::REFUND_ID, 'type' => 'refunded', 'amount' => 100,
         ]);
-        $this->get($order->customerUrl())->assertOk()->assertSeeText('Оплата возвращена');
+        $this->get($order->customerUrl())->assertOk()->assertSeeText('Оплата возвращена')
+            ->assertDontSeeText('История платежей')->assertDontSee(self::REFUND_ID);
+        $manager = User::factory()->create(['is_admin' => true, 'role' => User::ROLE_CONTENT_MANAGER, 'permissions' => [User::PERMISSION_ORDERS]]);
+        $this->actingAs($manager)->get(route('admin.orders.show', $order))->assertOk()
+            ->assertSeeText('История платежей')
+            ->assertSeeInOrder(['Подтверждённые операции', 'Возврат подтверждён', self::REFUND_ID, 'Оплата подтверждена', self::PAYMENT_ID])
+            ->assertSeeText('Попытки оплаты через ЮKassa')->assertSeeText('100,00 ₽');
+    }
+
+    public function test_admin_payment_history_highlights_manual_review_and_is_scoped_to_the_order(): void
+    {
+        $this->configureYookassa();
+        $order = $this->order();
+        $otherOrder = $order->replicate()->fill(['number' => 'AB-OTHER']);
+        $otherOrder->save();
+        $manager = User::factory()->create(['is_admin' => true, 'role' => User::ROLE_CONTENT_MANAGER, 'permissions' => [User::PERMISSION_ORDERS]]);
+        $url = route('admin.orders.show', $order);
+        $this->actingAs($manager)->get($url)->assertOk()->assertSeeText('Платёжных записей пока нет.');
+
+        $staleAttempt = $order->yookassaPayments()->create([
+            'shop_id' => '100500', 'request_id' => (string) Str::uuid(), 'amount' => '100.00',
+            'return_url' => 'https://example.test/private-return-url', 'status' => 'creating', 'created_at' => now()->subDay(),
+        ]);
+        $otherAttempt = $otherOrder->yookassaPayments()->create([
+            'shop_id' => '100500', 'request_id' => (string) Str::uuid(), 'amount' => '100.00',
+            'return_url' => 'https://example.test/other-return-url', 'status' => 'canceled',
+        ]);
+        app(OrderPayments::class)->confirm($otherOrder, 'sberbank', 'other-order-payment', '100.00');
+        $this->artisan('orders:sync-yookassa')->assertSuccessful();
+
+        $this->get($url)->assertOk()
+            ->assertSee('<strong class="order-payment-history__review">Требуется ручная сверка</strong>', false)
+            ->assertSeeText('ID запроса')->assertSee($staleAttempt->request_id)
+            ->assertDontSee($otherAttempt->request_id)->assertDontSee('other-order-payment')
+            ->assertDontSee('https://example.test/private-return-url');
     }
 
     public function test_partial_refunds_and_unverified_notifications_do_not_change_payment_status(): void
