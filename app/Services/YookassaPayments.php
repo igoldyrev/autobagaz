@@ -130,6 +130,53 @@ class YookassaPayments
         return $data;
     }
 
+    public function syncRefund(string $refundId, string $paymentId): bool
+    {
+        if (! self::enabled()) {
+            return false;
+        }
+
+        $payment = YookassaPayment::query()->where('shop_id', $this->shopId())->where('payment_id', $paymentId)
+            ->whereIn('status', ['pending', 'succeeded'])->first();
+        if (! $payment) {
+            return true;
+        }
+
+        try {
+            $response = $this->client()->get('/refunds/'.$refundId);
+        } catch (ConnectionException) {
+            $response = null;
+        }
+
+        if ($response?->notFound()) {
+            return true;
+        }
+
+        $data = $this->responseData($payment, $response);
+        if (($data['id'] ?? null) !== $refundId || ($data['payment_id'] ?? null) !== $payment->payment_id
+            || data_get($data, 'amount.currency') !== 'RUB' || data_get($data, 'amount.value') !== $payment->amount) {
+            return true;
+        }
+
+        $status = $data['status'] ?? null;
+        if ($status !== 'succeeded') {
+            return $status !== 'pending';
+        }
+
+        // The payment poller may still be recording the capture.
+        if ($payment->status === 'pending') {
+            return false;
+        }
+
+        try {
+            app(OrderPayments::class)->refund(Order::query()->findOrFail($payment->order_id), 'yookassa', $refundId, $payment->amount);
+        } catch (ValidationException) {
+            Log::warning('Возврат ЮKassa требует ручной сверки.', ['payment_attempt_id' => $payment->id, 'refund_id' => $refundId]);
+        }
+
+        return true;
+    }
+
     public function syncPending(): bool
     {
         if (! self::enabled()) {

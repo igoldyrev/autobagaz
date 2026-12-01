@@ -51,6 +51,7 @@ use App\Http\Controllers\RoofRackCategoryController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SkiRackController;
 use App\Http\Controllers\VehicleFitmentController;
+use App\Http\Controllers\YookassaRefundWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -219,6 +220,8 @@ Route::get('/checkout/thanks', [CheckoutController::class, 'thanks'])->block(10,
 Route::get('/checkout/open-order', [CheckoutController::class, 'openOrder'])->name('checkout.open-order');
 Route::post('/checkout/pay', [CheckoutController::class, 'startCompletedOrderPayment'])->middleware('throttle:10,1')->block(10, 10)->name('checkout.payment.completed-order');
 Route::get('/checkout/payment/return/{requestId}', [CheckoutController::class, 'returnFromPayment'])->whereUuid('requestId')->middleware('throttle:10,1')->name('checkout.payment.return');
+Route::post('/webhooks/yookassa/refunds', YookassaRefundWebhookController::class)->withoutMiddleware('web')
+    ->middleware('throttle:60,1,yookassa-refunds')->name('webhooks.yookassa.refunds');
 Route::post('/checkout/{order:access_token}/pay', [CheckoutController::class, 'startPayment'])->where('order', '[a-f0-9]{64}')->middleware('throttle:10,1')->name('checkout.payment.start');
 Route::post('/checkout/{order:access_token}/terms/accept', [CheckoutController::class, 'acceptTerms'])->where('order', '[a-f0-9]{64}')->middleware('throttle:10,1')->name('checkout.terms.accept');
 Route::get('/checkout/{order:access_token}/success', [CheckoutController::class, 'success'])->where('order', '[a-f0-9]{64}')->name('checkout.success');

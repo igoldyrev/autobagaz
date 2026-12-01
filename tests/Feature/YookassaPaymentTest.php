@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\YookassaPayment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -16,6 +17,10 @@ class YookassaPaymentTest extends TestCase
     private const API = 'https://api.yookassa.ru/v3/payments';
 
     private const PAYMENT_ID = '23d93cac-000f-5000-8000-126628f15141';
+
+    private const REFUND_ID = '216749f7-0016-50be-b000-078d43a63ae4';
+
+    private const REFUND_URL = 'https://api.yookassa.ru/v3/refunds/'.self::REFUND_ID;
 
     private const CHECKOUT_URL = 'https://yoomoney.ru/payment';
 
@@ -125,6 +130,95 @@ class YookassaPaymentTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_verified_full_refund_releases_the_reserve_once(): void
+    {
+        $this->configureYookassa();
+        $order = $this->order();
+        $product = Product::query()->create(['name' => 'Багажник', 'slug' => 'refund-rack', 'price' => 100, 'stock' => 1]);
+        $order->reservations()->create([
+            'product_id' => $product->id, 'quantity' => 1, 'state' => 'active', 'expires_at' => $order->reservation_expires_at,
+        ]);
+        Http::fake([
+            self::API => fn () => Http::response($this->providerPayment('succeeded')),
+            self::REFUND_URL => Http::response($this->providerRefund()),
+        ]);
+        $this->post($this->payUrl($order))->assertRedirect($order->customerUrl());
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame('paid', $order->reservations()->sole()->state);
+
+        $url = route('webhooks.yookassa.refunds');
+        $notification = $this->refundNotification(['amount' => ['value' => '1.00', 'currency' => 'RUB']]);
+        $this->postJson($url, $notification)->assertOk();
+        $this->postJson($url, $notification)->assertOk();
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'GET' && $request->url() === self::REFUND_URL
+            && $request->hasHeader('Authorization', 'Basic '.base64_encode('100500:fixture-key')));
+        $this->assertSame('refunded', $order->fresh()->payment_status);
+        $this->assertSame('released', $order->reservations()->sole()->state);
+        $this->assertSame(1, $product->fresh()->stock);
+        $this->assertDatabaseCount('order_payment_events', 2);
+        $this->assertDatabaseHas('order_payment_events', [
+            'order_id' => $order->id, 'provider' => 'yookassa', 'reference' => self::REFUND_ID, 'type' => 'refunded', 'amount' => 100,
+        ]);
+        $this->get($order->customerUrl())->assertOk()->assertSeeText('Оплата возвращена');
+    }
+
+    public function test_partial_refunds_and_unverified_notifications_do_not_change_payment_status(): void
+    {
+        $this->configureYookassa();
+        $order = $this->order();
+        $otherPayment = '23d93cac-000f-5000-8000-126628f15142';
+        Http::fake([
+            self::API => fn () => Http::response($this->providerPayment('succeeded')),
+            self::REFUND_URL => Http::sequence()
+                ->pushStatus(404)
+                ->push($this->providerRefund(['amount' => ['value' => '25.00', 'currency' => 'RUB']]))
+                ->push($this->providerRefund(['payment_id' => $otherPayment]))
+                ->push($this->providerRefund(['amount' => ['value' => '100.00', 'currency' => 'USD']]))
+                ->push($this->providerRefund(['status' => 'canceled'])),
+        ]);
+        $this->post($this->payUrl($order))->assertRedirect($order->customerUrl());
+
+        $url = route('webhooks.yookassa.refunds');
+        $this->postJson($url, $this->refundNotification(['payment_id' => $otherPayment]))->assertOk();
+        $this->postJson($url, $this->refundNotification(['id' => 'invalid']))->assertBadRequest();
+        $this->postJson($url, array_replace($this->refundNotification(), ['event' => 'payment.succeeded']))->assertOk();
+        config(['services.yookassa.shop_id' => 'another-shop']);
+        $this->postJson($url, $this->refundNotification())->assertOk();
+        config(['services.yookassa.shop_id' => '100500']);
+        Http::assertSentCount(1);
+
+        foreach (range(1, 5) as $attempt) {
+            $this->postJson($url, $this->refundNotification())->assertOk();
+            $this->assertSame('paid', $order->fresh()->payment_status);
+        }
+
+        Http::assertSentCount(6);
+        $this->assertDatabaseCount('order_payment_events', 1);
+    }
+
+    public function test_refund_is_retried_after_api_failure_and_pending_payment_confirmation(): void
+    {
+        $this->configureYookassa();
+        $order = $this->order();
+        Http::fake([
+            self::API => fn () => Http::response($this->providerPayment('pending')),
+            self::API.'/'.self::PAYMENT_ID => fn () => Http::response($this->providerPayment('succeeded')),
+            self::REFUND_URL => Http::sequence()->pushStatus(500)->push($this->providerRefund())->push($this->providerRefund()),
+        ]);
+        $this->post($this->payUrl($order))->assertRedirect(self::CHECKOUT_URL);
+
+        $url = route('webhooks.yookassa.refunds');
+        $this->postJson($url, $this->refundNotification())->assertServiceUnavailable();
+        $this->postJson($url, $this->refundNotification())->assertServiceUnavailable();
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
+        $this->assertDatabaseCount('order_payment_events', 0);
+
+        $this->artisan('orders:sync-yookassa')->assertSuccessful();
+        $this->postJson($url, $this->refundNotification())->assertOk();
+        $this->assertSame('refunded', $order->fresh()->payment_status);
+    }
+
     private function configureYookassa(): void
     {
         config(['services.yookassa.shop_id' => '100500', 'services.yookassa.secret_key' => 'fixture-key']);
@@ -159,5 +253,24 @@ class YookassaPaymentTest extends TestCase
             'metadata' => ['attempt' => YookassaPayment::query()->sole()->request_id],
             'confirmation' => ['confirmation_url' => self::CHECKOUT_URL],
         ];
+    }
+
+    private function refundNotification(array $object = []): array
+    {
+        return [
+            'type' => 'notification',
+            'event' => 'refund.succeeded',
+            'object' => array_replace(['id' => self::REFUND_ID, 'payment_id' => self::PAYMENT_ID], $object),
+        ];
+    }
+
+    private function providerRefund(array $attributes = []): array
+    {
+        return array_replace([
+            'id' => self::REFUND_ID,
+            'payment_id' => self::PAYMENT_ID,
+            'status' => 'succeeded',
+            'amount' => ['value' => '100.00', 'currency' => 'RUB'],
+        ], $attributes);
     }
 }
