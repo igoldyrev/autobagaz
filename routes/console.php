@@ -2,6 +2,7 @@
 
 use App\Models\AdminActivityLog;
 use App\Services\MonitoringHeartbeats;
+use App\Services\YookassaPayments;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -17,6 +18,13 @@ Schedule::call(fn () => AdminActivityLog::query()->olderThanRetentionPeriod()->d
 Schedule::command('orders:dispatch-notifications')->everyMinute()->withoutOverlapping();
 
 Schedule::command('orders:expire-reservations')->everyMinute()->withoutOverlapping();
+
+Artisan::command('orders:sync-yookassa', function (YookassaPayments $payments): int {
+    return $payments->syncPending() ? 0 : 1;
+})->purpose('Сверить ожидающие платежи с ЮKassa');
+
+Schedule::command('orders:sync-yookassa')->everyMinute()->withoutOverlapping()
+    ->when(fn () => YookassaPayments::enabled());
 
 Schedule::command('telegram:monitor-notifications')->everyFiveMinutes()->withoutOverlapping();
 

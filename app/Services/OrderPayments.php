@@ -6,7 +6,7 @@ use App\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Integration boundary: call only after checking the provider signature and retrieving its authoritative payment status. */
+/** Integration boundary: call only with a verified payment retrieved from the provider. */
 class OrderPayments
 {
     public function confirm(Order $order, string $provider, string $reference, string $amount, string $currency = 'RUB'): void

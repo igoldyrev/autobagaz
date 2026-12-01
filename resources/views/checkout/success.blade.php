@@ -29,6 +29,12 @@
         @if ($errors->any())
             <div role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
         @endif
+        @if ($onlinePaymentAmount !== null)
+            <form method="POST" action="{{ route('checkout.payment.start', ['order' => $order->access_token]) }}">
+                @csrf
+                <button type="submit" class="button button__buy">Оплатить</button>
+            </form>
+        @endif
         @if ($acceptedTerms)
             <h2>Согласованные условия № {{ $acceptedTerms->version }}</h2>
             <p>Вы подтвердили эту версию {{ $acceptedTerms->accepted_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}.</p>

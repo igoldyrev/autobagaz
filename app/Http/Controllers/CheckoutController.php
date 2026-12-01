@@ -6,11 +6,13 @@ use App\Http\Requests\AcceptOrderTermsRequest;
 use App\Http\Requests\CheckoutOrderRequest;
 use App\Models\Order;
 use App\Models\VehicleConfiguration;
+use App\Models\YookassaPayment;
 use App\Services\CartService;
 use App\Services\OrderNotifications;
 use App\Services\OrderReservations;
 use App\Services\OrderTerms;
 use App\Services\OrderWorkflow;
+use App\Services\YookassaPayments;
 use App\Support\OrderCheckoutTerms;
 use App\Support\PersonalDataConsent;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -21,6 +23,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use JsonException;
 
@@ -141,14 +144,18 @@ class CheckoutController extends Controller
         return $this->redirectToThanks($request, $order);
     }
 
-    public function thanks(Request $request): Response
+    public function thanks(Request $request, YookassaPayments $payments): Response
     {
         $order = $this->sessionOrder($request);
         $checkoutGoal = $request->session()->pull('checkout.created_order_id') === $order->id
             ? ['name' => 'order_created', 'params' => ['order_price' => (float) $order->total, 'currency' => 'RUB']]
             : null;
 
-        return response()->view('checkout.thanks', compact('checkoutGoal'))
+        return response()->view('checkout.thanks', [
+            'checkoutGoal' => $checkoutGoal,
+            'completedOrderId' => $order->id,
+            'onlinePaymentAmount' => $payments->amountFor($order),
+        ])
             ->header('Cache-Control', 'private, no-store')
             ->header('Referrer-Policy', 'no-referrer')
             ->header('X-Robots-Tag', 'noindex, nofollow');
@@ -178,7 +185,7 @@ class CheckoutController extends Controller
         return to_route('cart.index')->with('error', 'Подтвердите в корзине покупку багажника для другого автомобиля.');
     }
 
-    public function success(Order $order): Response
+    public function success(Order $order, YookassaPayments $payments): Response
     {
         $order->load('items', 'reservations.product');
 
@@ -186,10 +193,60 @@ class CheckoutController extends Controller
             'order' => $order,
             'latestTerms' => $order->termsVersions()->first(),
             'acceptedTerms' => $order->termsVersions()->whereNotNull('accepted_at')->first(),
+            'onlinePaymentAmount' => $payments->amountFor($order),
         ])
             ->header('Cache-Control', 'private, no-store')
             ->header('Referrer-Policy', 'no-referrer')
             ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function startCompletedOrderPayment(Request $request, YookassaPayments $payments): RedirectResponse
+    {
+        $order = $this->sessionOrder($request);
+        $validated = $request->validate(['order_id' => ['required', 'integer']]);
+        abort_unless((int) $validated['order_id'] === $order->id, 409, 'Страница заказа устарела. Откройте нужный заказ для оплаты.');
+
+        return $this->startPayment($request, $order, $payments);
+    }
+
+    public function startPayment(Request $request, Order $order, YookassaPayments $payments): RedirectResponse
+    {
+        try {
+            $url = $payments->start($order);
+        } catch (ValidationException $exception) {
+            return redirect()->to($order->customerUrl())->withErrors($exception->validator);
+        }
+
+        if ($url === null) {
+            return redirect()->to($order->customerUrl());
+        }
+
+        $request->session()->put('checkout.payment_orders.'.$order->id, true);
+
+        return redirect()->away($url)->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function returnFromPayment(Request $request, string $requestId, YookassaPayments $payments): RedirectResponse
+    {
+        $payment = YookassaPayment::query()->where('request_id', $requestId)->firstOrFail();
+        if (! $request->session()->has('checkout.payment_orders.'.$payment->order_id)) {
+            return to_route('home')->header('Referrer-Policy', 'no-referrer');
+        }
+
+        $order = Order::query()->findOrFail($payment->order_id);
+        $destination = redirect()->to($order->customerUrl())->header('Referrer-Policy', 'no-referrer');
+        try {
+            $payments->refresh($payment);
+        } catch (ValidationException) {
+            return $destination->with('success', 'Проверяем результат оплаты. Обновите страницу через минуту.');
+        }
+
+        return $destination->with('success', match ($payment->fresh()->status) {
+            'succeeded' => 'Оплата подтверждена.',
+            'canceled' => 'Платёж отменён. Можно попробовать снова.',
+            'review' => 'Для подтверждения оплаты нужна сверка с менеджером.',
+            default => 'Проверяем результат оплаты. Обновите страницу через минуту.',
+        });
     }
 
     public function acceptTerms(AcceptOrderTermsRequest $request, Order $order): RedirectResponse

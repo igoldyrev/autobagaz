@@ -46,6 +46,11 @@ return [
         'token' => env('DAILY_BRIEF_MONITORING_TOKEN'),
     ],
 
+    'yookassa' => [
+        'shop_id' => env('YOOKASSA_SHOP_ID'),
+        'secret_key' => env('YOOKASSA_SECRET_KEY'),
+    ],
+
     'yandex_metrika' => [
         'counter_id' => (int) env('YANDEX_METRIKA_COUNTER_ID', 112719345),
     ],

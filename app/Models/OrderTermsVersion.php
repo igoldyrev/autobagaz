@@ -21,6 +21,6 @@ class OrderTermsVersion extends Model
 
     public static function paymentMethods(): array
     {
-        return ['cash' => 'Наличными', 'card' => 'Картой при получении', 'bank_transfer' => 'Банковским переводом', 'other' => 'Другой способ'];
+        return ['cash' => 'Наличными', 'card' => 'Картой при получении', 'bank_transfer' => 'Банковским переводом', 'other' => 'Другой способ', 'yookassa' => 'Онлайн через ЮKassa'];
     }
 }
