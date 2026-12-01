@@ -1,4 +1,11 @@
 <h1>Новый заказ {{ $order->number }}</h1>
+@if (($order->checkout_terms['payment_mode'] ?? null) === 'online')
+    <p><strong>Статус оплаты:</strong> {{ $order->paymentLabel() }}</p>
+    @if (app(\App\Services\YookassaPayments::class)->amountFor($order) !== null)
+        <p>Покупатель может оплатить заказ сразу. После подтверждения оплаты свяжитесь с покупателем, чтобы согласовать сроки поставки и получение.</p>
+    @endif
+    <p><a href="{{ route('admin.orders.show', $order) }}">Открыть заказ в админке</a></p>
+@endif
 <p><strong>Клиент:</strong> {{ $order->customer_name }}</p>
 <p><strong>Телефон:</strong> <a href="tel:{{ $order->phone }}">{{ $order->phone }}</a></p>
 <p><strong>Email:</strong> <a href="mailto:{{ $order->email }}">{{ $order->email }}</a></p>

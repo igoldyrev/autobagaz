@@ -303,6 +303,7 @@ class OrderCheckoutTest extends TestCase
     public function test_request_terms_are_visible_throughout_checkout_and_in_customer_email(): void
     {
         Mail::fake();
+        config(['services.yookassa.shop_id' => null, 'services.yookassa.secret_key' => null]);
         $product = $this->product();
         $this->post(route('cart.store', $product));
         foreach (['cart.index', 'delivery-payment'] as $route) {
@@ -331,6 +332,49 @@ class OrderCheckoutTest extends TestCase
         $this->assertStringContainsString('После оформления доступные товары резервируются на 15 минут.', $email);
         $this->assertStringContainsString('Продление невозможно.', $email);
         $this->assertStringContainsString('Онлайн-оплата пока недоступна:', $email);
+        $this->assertStringContainsString('свяжемся с вами по телефону для подтверждения', $email);
+        $this->assertStringNotContainsString('После подтверждения оплаты свяжитесь', (new OrderCreated($order))->render());
+    }
+
+    public function test_online_checkout_emails_explain_when_to_pay_and_when_to_call(): void
+    {
+        Mail::fake();
+        config([
+            'services.yookassa.shop_id' => '100500',
+            'services.yookassa.secret_key' => 'fixture-key',
+            'orders.notification_emails' => 'store@example.test',
+        ]);
+
+        $this->post(route('cart.store', $this->product()));
+        $this->post(route('checkout.store'), $this->checkoutData($this->checkoutToken()))->assertSessionDoesntHaveErrors();
+        $order = Order::query()->sole();
+
+        Mail::assertSent(OrderConfirmation::class, function (OrderConfirmation $mail) use ($order): bool {
+            $html = $mail->render();
+            $this->assertStringContainsString('Оплатить его можно сразу по ссылке «Открыть заказ»', $html);
+            $this->assertStringContainsString('После подтверждения оплаты менеджер позвонит', $html);
+            $this->assertStringContainsString($order->customerUrl(), $html);
+            $this->assertStringNotContainsString('по телефону для подтверждения', $html);
+
+            return $mail->hasTo($order->email);
+        });
+        Mail::assertSent(OrderCreated::class, function (OrderCreated $mail) use ($order): bool {
+            $html = $mail->render();
+            $this->assertStringContainsString('<strong>Статус оплаты:</strong> Не оплачен', $html);
+            $this->assertStringContainsString('После подтверждения оплаты свяжитесь с покупателем', $html);
+            $this->assertStringContainsString(route('admin.orders.show', $order), $html);
+            $this->assertStringNotContainsString($order->access_token, $html);
+
+            return $mail->order->is($order) && $mail->hasTo('store@example.test');
+        });
+
+        $order->forceFill(['payment_status' => 'paid'])->save();
+        $buyerEmail = (new OrderConfirmation($order))->render();
+        $storeEmail = (new OrderCreated($order))->render();
+        $this->assertStringContainsString('Оплата подтверждена.', $buyerEmail);
+        $this->assertStringNotContainsString('Оплатить его можно сразу', $buyerEmail);
+        $this->assertStringContainsString('<strong>Статус оплаты:</strong> Оплачен', $storeEmail);
+        $this->assertStringNotContainsString('После подтверждения оплаты свяжитесь', $storeEmail);
     }
 
     public function test_cart_shows_recently_viewed_products(): void
