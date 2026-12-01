@@ -31,7 +31,10 @@ class YookassaPaymentTest extends TestCase
             },
         ]);
 
-        $this->get($order->customerUrl())->assertOk()->assertSee('>Оплатить</button>', false);
+        $this->get($order->customerUrl())->assertOk()
+            ->assertSee('<strong class="order-payment__status">Не оплачен</strong>', false)
+            ->assertSee('К оплате <strong>100,00 ₽</strong>', false)
+            ->assertSee('>Оплатить</button>', false);
         $this->withSession(['checkout.completed_order_id' => $order->id])
             ->get(route('checkout.thanks'))->assertOk()
             ->assertSee(route('checkout.payment.completed-order'), false)
@@ -53,7 +56,9 @@ class YookassaPaymentTest extends TestCase
         $status = 'succeeded';
         $this->get($payment->return_url.'?status=canceled')->assertRedirect($order->customerUrl());
         $this->get($payment->return_url)->assertRedirect($order->customerUrl());
-        $this->get($order->customerUrl())->assertOk()->assertSee('Оплачен')->assertDontSee('>Оплатить</button>', false);
+        $this->get($order->customerUrl())->assertOk()
+            ->assertSee('<strong class="order-payment__status">Оплачен</strong>', false)
+            ->assertDontSee('>Оплатить</button>', false);
         $this->assertDatabaseCount('order_payment_events', 1);
     }
 

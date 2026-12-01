@@ -23,6 +23,25 @@ class OrderReservationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_customer_sees_payment_status_even_without_a_reservation(): void
+    {
+        $order = Order::query()->create([
+            'number' => 'NO-RESERVATION', 'customer_name' => 'Покупатель', 'phone' => '+79000000000',
+            'delivery_method' => 'pickup', 'total' => 100,
+        ]);
+
+        $this->get($order->customerUrl())->assertOk()
+            ->assertSeeInOrder([
+                '<strong class="order-payment__status">Не оплачен</strong>',
+                'order-processing-steps',
+            ], false);
+
+        $order->forceFill(['status' => Order::STATUS_CANCELLED, 'payment_status' => 'refunded'])->save();
+
+        $this->get($order->customerUrl())->assertOk()
+            ->assertSee('<strong class="order-payment__status">Оплата возвращена</strong>', false);
+    }
+
     public function test_admin_orders_show_payment_and_reservation_even_without_a_reservation(): void
     {
         $this->freezeTime();

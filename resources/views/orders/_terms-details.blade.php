@@ -8,9 +8,6 @@
 </table></div>
 @endunless
 <dl>
-    <dt>Получение</dt><dd>{{ $terms->delivery_method === 'delivery' ? 'Доставка' : 'Самовывоз' }}@if($terms->delivery_address) · {{ $terms->delivery_address }}@endif</dd>
-    <dt>Сроки и порядок получения</dt><dd>{{ $terms->delivery_terms }}</dd>
-    <dt>Стоимость доставки</dt><dd>{{ $terms->delivery_cost === null ? 'Пока не рассчитана' : number_format((float) $terms->delivery_cost, 2, ',', ' ').' ₽' }}</dd>
     <dt>Способ оплаты</dt><dd>{{ \App\Models\OrderTermsVersion::paymentMethods()[$terms->payment_method] }}</dd>
     <dt>Порядок оплаты</dt><dd>{{ $terms->payment_terms }}</dd>
     <dt>Товары и услуги</dt><dd>{{ number_format((float) $terms->goods_total, 2, ',', ' ') }} ₽</dd>

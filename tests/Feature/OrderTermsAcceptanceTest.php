@@ -23,11 +23,14 @@ class OrderTermsAcceptanceTest extends TestCase
         $before = $order->fresh()->getAttributes();
 
         $page = $this->get($order->customerUrl())->assertOk()->assertSee('Исходный товар')
-            ->assertSee('Предложение менеджера № 1')->assertSee('Проверить сроки поставки')
+            ->assertSeeText('Предложение менеджера № 1')->assertSee('Проверить сроки поставки')
             ->assertSee('Подтвердить условия')->assertDontSee('metrika-config', false)
             ->assertDontSee($terms->created_by_name);
         $this->assertSame(1, substr_count($page->getContent(), '<table'));
-        $page->assertSee('Предлагается:')->assertDontSee('Исходная заявка');
+        $page->assertSee('Предлагается:')->assertDontSee('Исходная заявка')
+            ->assertSeeInOrder(['aria-label="Получение"', 'Самовывоз', 'Без платы за доставку',
+                'aria-label="Получение по предложению"', '<strong>Доставка</strong>', 'Адрес доставки',
+                '20,05 ₽', 'Одна отправка после поступления'], false);
         $this->post($this->acceptUrl($order), ['version' => 1, 'accept_terms' => '1'])
             ->assertRedirect($order->customerUrl())->assertSessionDoesntHaveErrors();
 
@@ -35,7 +38,10 @@ class OrderTermsAcceptanceTest extends TestCase
         $this->assertSame('customer_link', $terms->fresh()->accepted_via);
         $this->assertSame($before, $order->fresh()->getAttributes());
         $this->assertSame(1, $this->acceptanceLogs());
-        $this->get($order->customerUrl())->assertSee('Согласованные условия № 1')->assertDontSee('Подтвердить условия');
+        $this->get($order->customerUrl())->assertSee('Согласованные условия № 1')->assertDontSee('Подтвердить условия')
+            ->assertSeeInOrder(['aria-label="Получение"', '<strong>Доставка</strong>', 'Адрес доставки',
+                '20,05 ₽', 'Одна отправка после поступления'], false)
+            ->assertDontSee('aria-label="Получение по предложению"', false);
     }
 
     public function test_explicit_consent_is_required_and_repeated_acceptance_has_no_duplicate_history(): void
@@ -89,7 +95,7 @@ class OrderTermsAcceptanceTest extends TestCase
         $this->assertSame('10.05', $second->delivery_difference);
         $this->assertSame('79.90', $second->total_difference);
         $this->get($order->customerUrl())->assertSee('Согласованные условия № 1')
-            ->assertSee('Предложение менеджера № 2')->assertSee('+79,90 ₽');
+            ->assertSeeText('Предложение менеджера № 2')->assertSee('+79,90 ₽');
         $this->post($this->acceptUrl($order), ['version' => 2, 'accept_terms' => '1'])->assertSessionDoesntHaveErrors();
         $this->assertNotNull($second->fresh()->accepted_at);
         $this->assertSame($original, $first->fresh()->getAttributes());

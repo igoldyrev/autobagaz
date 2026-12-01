@@ -1,11 +1,13 @@
 @if ($order->reservation_started_at || ($customerView ?? false) || ($unifiedItems ?? false))
-    <section class="order-reservation" aria-label="Состояние оплаты и резерва" data-payment-status="{{ $order->payment_status }}">
+    <section class="order-reservation" aria-label="{{ ($customerView ?? false) ? 'Товары и резерв' : 'Состояние оплаты и резерва' }}" data-payment-status="{{ $order->payment_status }}">
         @unless (($customerView ?? false) || ($hideHeading ?? false))
             <h2>Оплата и резерв</h2>
         @endunless
         @if ($order->reservation_started_at)
         <div class="order-reservation__summary">
-            <p><span class="order-reservation__label">Оплата</span> <strong class="order-reservation__payment">{{ $order->paymentLabel() }}</strong></p>
+            @unless ($customerView ?? false)
+                <p><span class="order-reservation__label">Оплата</span> <strong class="order-reservation__payment">{{ $order->paymentLabel() }}</strong></p>
+            @endunless
             <p><span class="order-reservation__label">Резерв</span> <strong class="order-reservation__state">{{ $order->reservationLabel() }}</strong></p>
         </div>
         @if ($order->payment_status === 'unpaid')

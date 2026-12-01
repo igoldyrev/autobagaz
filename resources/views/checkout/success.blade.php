@@ -6,6 +6,23 @@
 @section('content')
     <section class="checkout-success checkout-order ym-hide-content">
         <h1 class="title title-h1">Заказ № {{ $order->number }}</h1>
+        <div class="order-payment" data-payment-status="{{ $order->payment_status }}">
+            <p class="order-payment__summary">
+                <span>Оплата</span>
+                <strong class="order-payment__status">{{ $order->paymentLabel() }}</strong>
+            </p>
+            @if ($onlinePaymentAmount !== null)
+                <form method="POST" action="{{ route('checkout.payment.start', ['order' => $order->access_token]) }}">
+                    @csrf
+                    <span>К оплате <strong>{{ number_format((float) $onlinePaymentAmount, 2, ',', ' ') }} ₽</strong></span>
+                    <button type="submit" class="button button__buy">Оплатить</button>
+                </form>
+            @endif
+        </div>
+        @if (session('success'))<p class="order-flash order-flash--success" role="status">{{ session('success') }}</p>@endif
+        @if ($errors->any())
+            <div class="order-flash order-flash--error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+        @endif
         <p>Этап обработки: <strong>{{ $order->statusLabel() }}</strong></p>
         <p>{{ $order->statusDescription() }}</p>
         @unless ($order->isClosed())
@@ -25,25 +42,19 @@
             </ol>
         @endunless
         @include('orders._reservation', ['customerView' => true])
-        @if (session('success'))<p role="status">{{ session('success') }}</p>@endif
-        @if ($errors->any())
-            <div role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
-        @endif
-        @if ($onlinePaymentAmount !== null)
-            <form method="POST" action="{{ route('checkout.payment.start', ['order' => $order->access_token]) }}">
-                @csrf
-                <button type="submit" class="button button__buy">Оплатить</button>
-            </form>
-        @endif
+        @include('checkout._order-receiving', ['receivingTitle' => 'Получение', 'receivingTerms' => $acceptedTerms])
         @if ($acceptedTerms)
             <h2>Согласованные условия № {{ $acceptedTerms->version }}</h2>
             <p>Вы подтвердили эту версию {{ $acceptedTerms->accepted_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}.</p>
             @include('orders._terms-details', ['terms' => $acceptedTerms, 'hideItems' => true, 'hideComparison' => true, 'customerView' => true])
         @endif
         @if ($latestTerms && ! $latestTerms->accepted_at)
-            <h2>Предложение менеджера № {{ $latestTerms->version }}</h2>
-            <p>Проверьте состав, стоимость, сроки, получение и порядок оплаты.</p>
+            <div class="order-proposal-heading">
+                <h2>Предложение менеджера <span class="order-proposal-heading__version">№ {{ $latestTerms->version }}</span></h2>
+                <p class="order-note">Проверьте состав, стоимость, сроки, получение и порядок оплаты.</p>
+            </div>
             @if ($acceptedTerms)<p>До вашего подтверждения новых условий сохраняется согласованная версия № {{ $acceptedTerms->version }}.</p>@endif
+            @include('checkout._order-receiving', ['receivingTitle' => 'Получение по предложению', 'receivingTerms' => $latestTerms])
             @include('orders._terms-details', ['terms' => $latestTerms, 'hideItems' => true, 'customerView' => true])
             @if ($order->canEditTerms())
                 @if ($latestTerms->delivery_cost === null)<p>Стоимость доставки ещё не рассчитана. Её согласуют отдельно; в этой версии вы подтверждаете стоимость товаров и остальные указанные условия.</p>@endif
@@ -57,15 +68,6 @@
 
         @endif
         @if ($order->isClosed())<p>Согласование условий этого заказа завершено.</p>@endif
-        @unless ($acceptedTerms)
-            <h2>Получение</h2>
-            <p>{{ $order->deliveryMethodLabel() }}@if($order->delivery_address) · {{ $order->delivery_address }}@endif</p>
-            @if ($order->delivery_method === 'delivery')
-                <p class="order-note">При оформлении стоимость доставки не была рассчитана и в указанную сумму не включена. Если вы заказали установку в магазине, для неё потребуется отдельный визит — менеджер согласует порядок получения товара и время записи.</p>
-            @else
-                <p class="order-note">Самовывоз из магазина — без платы за доставку.</p>
-            @endif
-        @endunless
         <details>
             <summary>Условия заказа</summary>
             @include('checkout._request_notice')
