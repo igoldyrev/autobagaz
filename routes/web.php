@@ -159,6 +159,7 @@ Route::middleware(['auth', 'auth.session', 'admin', 'admin.presence', 'admin.act
     Route::middleware('permission:orders.manage')->group(function () {
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
+        Route::post('orders/{order}/settlements', [AdminOrderController::class, 'settle'])->name('orders.settle');
         Route::post('orders/{order}/reserve', [AdminOrderController::class, 'reserve'])->name('orders.reserve');
         Route::post('orders/{order}/fulfill', [AdminOrderController::class, 'fulfill'])->name('orders.fulfill');
         Route::post('orders/{order}/returns', [AdminOrderController::class, 'receiveReturn'])->name('orders.returns');

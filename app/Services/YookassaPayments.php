@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\YookassaPayment;
+use App\Models\YookassaSettlement;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -23,6 +24,7 @@ class YookassaPayments
     public function amountFor(Order $order): ?string
     {
         if (! self::enabled() || $order->payment_status !== 'unpaid' || ! $order->reservation_started_at
+            || ! $order->reservation_expires_at?->isFuture()
             || $order->isClosed() || $order->status === Order::STATUS_SHIPPED) {
             return null;
         }
@@ -59,6 +61,8 @@ class YookassaPayments
                 'shop_id' => $this->shopId(),
                 'request_id' => $requestId,
                 'amount' => $amount,
+                'receipt' => $this->shopId() === (string) config('services.yookassa.receipt_shop_id')
+                    ? $this->prepaymentReceipt($order, $amount) : null,
                 'return_url' => rtrim(config('app.url'), '/').route('checkout.payment.return', ['requestId' => $requestId], false),
                 'status' => 'creating',
             ]);
@@ -197,6 +201,102 @@ class YookassaPayments
         return $successful;
     }
 
+    public function syncSettlements(): bool
+    {
+        $ok = true;
+        YookassaSettlement::query()->with('payment')->whereIn('status', ['queued', 'pending'])
+            ->whereHas('payment', fn ($query) => $query->where('shop_id', $this->shopId()))
+            ->eachById(function (YookassaSettlement $receipt) use (&$ok) {
+                if (! $this->syncSettlement($receipt)) {
+                    $ok = false;
+                }
+            });
+
+        return $ok;
+    }
+
+    private function syncSettlement(YookassaSettlement $receipt): bool
+    {
+        $active = YookassaSettlement::query()->whereKey($receipt->id)->where('status', $receipt->status);
+        if (! $receipt->receipt_id && $receipt->first_attempt_at?->lte(now()->subHours(23))) {
+            $active->update(['status' => 'review']);
+
+            return false;
+        }
+        try {
+            if ($receipt->receipt_id) {
+                $response = $this->client()->get('/receipts/'.rawurlencode($receipt->receipt_id));
+            } else {
+                (clone $active)->whereNull('first_attempt_at')->update(['first_attempt_at' => now()]);
+                $response = $this->client()->withHeader('Idempotence-Key', $receipt->request_id)
+                    ->post('/receipts', app(YookassaSettlements::class)->payload($receipt));
+            }
+        } catch (ConnectionException) {
+            return false;
+        }
+
+        if (! $response->successful()) {
+            if (in_array($response->status(), [400, 403, 404], true)) {
+                $active->update(['status' => 'review']);
+                Log::warning('Чек зачёта ЮKassa требует сверки.', ['settlement_id' => $receipt->id, 'http_status' => $response->status()]);
+            }
+
+            return false;
+        }
+
+        $id = $response->json('id');
+        $status = $response->json('status');
+        if (! is_string($id) || $id === '' || ($receipt->receipt_id && $id !== $receipt->receipt_id)
+            || $response->json('payment_id') !== $receipt->payment->payment_id || $response->json('type') !== 'payment'
+            || ! in_array($status, ['pending', 'succeeded', 'canceled'], true)) {
+            $active->update(['status' => 'review']);
+
+            return false;
+        }
+        $active->update(['receipt_id' => $id, 'status' => $status]);
+
+        return $status !== 'canceled';
+    }
+
+    private function prepaymentReceipt(Order $order, string $amount): array
+    {
+        if (filled($order->email)) {
+            $customer = ['email' => $order->email];
+        } else {
+            $phone = preg_replace('/[\s()-]/', '', (string) $order->phone);
+            if (! preg_match('/^\+[1-9]\d{6,14}$/D', $phone)) {
+                throw ValidationException::withMessages(['payment' => 'Для чека нужен email или телефон в международном формате. Свяжитесь с менеджером.']);
+            }
+            $customer = ['phone' => substr($phone, 1)];
+        }
+
+        $items = [];
+        $totalKopecks = 0;
+        foreach (app(OrderReservations::class)->items($order) as $item) {
+            $quantity = (int) $item['quantity'];
+            $price = $item['unit_price'];
+            if ($quantity === 0 || $price === '0.00') {
+                continue;
+            }
+            $totalKopecks += (int) str_replace('.', '', $price) * $quantity;
+            $items[] = [
+                'description' => mb_substr($item['product_name'], 0, 128),
+                'quantity' => (string) $quantity,
+                'amount' => ['value' => $price, 'currency' => 'RUB'],
+                'vat_code' => 1,
+                'payment_mode' => 'full_prepayment',
+                'payment_subject' => $item['product_id'] === null ? 'service' : 'commodity',
+                'measure' => 'piece',
+            ];
+        }
+
+        if (count($items) > 100 || $totalKopecks !== (int) str_replace('.', '', $amount)) {
+            throw ValidationException::withMessages(['payment' => 'Не удалось сформировать чек по составу заказа. Свяжитесь с менеджером.']);
+        }
+
+        return ['customer' => $customer, 'items' => $items, 'internet' => true];
+    }
+
     private function fetch(YookassaPayment $payment): array
     {
         try {
@@ -209,6 +309,7 @@ class YookassaPayments
                     'confirmation' => ['type' => 'redirect', 'return_url' => $payment->return_url],
                     'description' => 'Заказ Autobagaz №'.$payment->order_id,
                     'metadata' => ['attempt' => $payment->request_id],
+                    ...($payment->receipt === null ? [] : ['receipt' => $payment->receipt]),
                 ]);
         } catch (ConnectionException) {
             $response = null;

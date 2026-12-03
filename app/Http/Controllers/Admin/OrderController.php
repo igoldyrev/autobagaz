@@ -10,9 +10,12 @@ use App\Models\Product;
 use App\Services\OrderReservations;
 use App\Services\OrderTerms;
 use App\Services\OrderWorkflow;
+use App\Services\YookassaSettlements;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OrderController extends Controller
@@ -55,7 +58,7 @@ class OrderController extends Controller
         return view('admin.orders.index', ['orders' => $orders, 'managers' => app(OrderWorkflow::class)->managers()]);
     }
 
-    public function show(Request $request, Order $order): View
+    public function show(Request $request, Order $order, YookassaSettlements $settlements): View
     {
         $filters = $request->validate(['product_search' => ['nullable', 'string', 'max:120']]);
         $search = trim($filters['product_search'] ?? '');
@@ -67,7 +70,22 @@ class OrderController extends Controller
             $products = $products->merge(Product::query()->whereIn('id', $oldProductIds)->get(['id', 'name', 'price']))->unique('id');
         }
 
+        $payment = $settlements->payment($order);
+
+        $receiptError = null;
+        $receiptLines = [];
+        if ($payment && $order->payment_status === 'paid') {
+            try {
+                $receiptLines = $settlements->lines($order, $payment);
+            } catch (ValidationException $exception) {
+                $receiptError = $exception->errors()['receipt'][0];
+            }
+        }
+
         return view('admin.orders.show', [
+            'receiptError' => $receiptError,
+            'settlements' => $payment?->settlements ?? collect(),
+            'receiptLines' => $receiptLines,
             'additionalProducts' => $products,
             'productSearch' => $search,
             'order' => $order->load('items.product', 'assignee', 'reservations.product'),
@@ -94,6 +112,23 @@ class OrderController extends Controller
         app(OrderWorkflow::class)->update($order, $request->user(), $request->validated());
 
         return to_route('admin.orders.show', $order)->with('success', 'Заказ обновлён.');
+    }
+
+    public function settle(Request $request, Order $order, YookassaSettlements $settlements): RedirectResponse
+    {
+        $data = $request->validate([
+            'confirmed' => ['accepted'], 'quantities' => ['required', 'array', 'max:100'],
+            'quantities.*' => ['required', 'integer', 'min:0'],
+        ]);
+        DB::transaction(function () use ($request, $order, $settlements, $data) {
+            $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $receipt = $settlements->record($locked, $data['quantities']);
+            if ($receipt) {
+                app(OrderReservations::class)->log($locked, 'Подтверждена передача для чека зачёта №'.$receipt->id.'.', $request->user());
+            }
+        }, 3);
+
+        return back()->with('success', 'Подтверждённое количество учтено для зачёта предоплаты.');
     }
 
     public function reserve(Request $request, Order $order): RedirectResponse

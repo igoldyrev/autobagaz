@@ -20,7 +20,10 @@ Schedule::command('orders:dispatch-notifications')->everyMinute()->withoutOverla
 Schedule::command('orders:expire-reservations')->everyMinute()->withoutOverlapping();
 
 Artisan::command('orders:sync-yookassa', function (YookassaPayments $payments): int {
-    return $payments->syncPending() ? 0 : 1;
+    $paymentsOk = $payments->syncPending();
+    $receiptsOk = $payments->syncSettlements();
+
+    return $paymentsOk && $receiptsOk ? 0 : 1;
 })->purpose('Сверить ожидающие платежи с ЮKassa');
 
 Schedule::command('orders:sync-yookassa')->everyMinute()->withoutOverlapping()

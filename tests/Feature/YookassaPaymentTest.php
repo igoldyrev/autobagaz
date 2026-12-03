@@ -63,6 +63,7 @@ class YookassaPaymentTest extends TestCase
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
             && $request->url() === self::API
             && $request->hasHeader('Idempotence-Key', $payment->request_id)
+            && ! isset($request['receipt'])
             && $request['amount'] === ['value' => '100.00', 'currency' => 'RUB']
             && ! str_contains($request['confirmation']['return_url'], $order->access_token));
         Http::assertSentCount(2);
@@ -107,6 +108,104 @@ class YookassaPaymentTest extends TestCase
             ->post($url, ['order_id' => $order->id + 1])->assertConflict();
         Http::assertNothingSent();
         $this->assertDatabaseCount('yookassa_payments', 0);
+    }
+
+    public function test_prepayment_receipt_uses_accepted_goods_and_installation_and_survives_a_retry(): void
+    {
+        $this->configureYookassa();
+        config(['services.yookassa.receipt_shop_id' => '100500']);
+        $order = $this->order();
+        $order->update(['email' => 'buyer@example.test']);
+        $terms = $order->termsVersions()->create([
+            'version' => 1, 'created_by_name' => 'Менеджер', 'delivery_method' => 'delivery',
+            'delivery_terms' => 'Курьером', 'delivery_cost' => 300, 'payment_method' => 'yookassa',
+            'payment_terms' => 'Онлайн', 'goods_total' => '100.00', 'total' => '400.00',
+            'items' => [
+                ['product_id' => 1, 'product_name' => 'Крепление', 'quantity' => 2, 'unit_price' => '40.15'],
+                ['product_id' => null, 'product_name' => 'Установка', 'quantity' => 1, 'unit_price' => '19.70'],
+                ['product_id' => 2, 'product_name' => 'Исключённая позиция', 'quantity' => 0, 'unit_price' => '55.00'],
+            ],
+        ]);
+        $terms->forceFill(['accepted_at' => now()])->save();
+        $attempts = 0;
+        Http::fake(function () use (&$attempts) {
+            return ++$attempts === 1 ? Http::response([], 503) : Http::response($this->providerPayment('pending'));
+        });
+
+        $this->post($this->payUrl($order))->assertSessionHasErrors('payment');
+        $order->update(['email' => 'new@example.test']);
+        $this->post($this->payUrl($order))->assertRedirect(self::CHECKOUT_URL);
+        $requests = Http::recorded()->pluck(0);
+        $this->assertCount(2, $requests);
+        $this->assertSame($requests[0]->data(), $requests[1]->data());
+        $receipt = $requests[0]['receipt'];
+        $this->assertSame(['email' => 'buyer@example.test'], $receipt['customer']);
+        $this->assertTrue($receipt['internet']);
+        $this->assertSame(['Крепление', 'Установка'], array_column($receipt['items'], 'description'));
+        $this->assertSame(['commodity', 'service'], array_column($receipt['items'], 'payment_subject'));
+        $this->assertSame(['2', '1'], array_column($receipt['items'], 'quantity'));
+        $this->assertSame(['40.15', '19.70'], array_column(array_column($receipt['items'], 'amount'), 'value'));
+        $this->assertSame([1, 1], array_column($receipt['items'], 'vat_code'));
+        $this->assertSame(['full_prepayment', 'full_prepayment'], array_column($receipt['items'], 'payment_mode'));
+    }
+
+    public function test_receipt_for_original_order_requires_matching_item_total(): void
+    {
+        $this->configureYookassa();
+        config(['services.yookassa.receipt_shop_id' => '100500']);
+        $order = $this->order();
+        $product = Product::query()->create(['name' => 'Бокс', 'slug' => 'receipt-box', 'price' => 100]);
+        $item = $order->items()->create(['product_id' => $product->id, 'product_name' => 'Бокс',
+            'quantity' => 1, 'unit_price' => '99.99', 'total' => '99.99']);
+        Http::fake([self::API => fn () => Http::response($this->providerPayment('pending'))]);
+        $this->post($this->payUrl($order))->assertSessionHasErrors('payment');
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('yookassa_payments', 0);
+        $item->update(['unit_price' => '100.00', 'total' => '100.00']);
+        $this->post($this->payUrl($order))->assertRedirect(self::CHECKOUT_URL);
+        Http::assertSent(fn (Request $request) => $request['receipt']['customer'] === ['phone' => '79000000000']
+            && $request['receipt']['items'][0]['description'] === 'Бокс');
+    }
+
+    public function test_expired_reservation_blocks_checkout_but_accepts_late_payment_for_review(): void
+    {
+        $this->freezeTime();
+        $this->configureYookassa();
+        Mail::fake();
+        config(['orders.notification_emails' => 'store@example.test']);
+        $order = $this->order();
+        $product = Product::query()->create(['name' => 'Багажник', 'slug' => 'expired-rack', 'price' => 100, 'stock' => 1]);
+        $order->reservations()->create([
+            'product_id' => $product->id, 'quantity' => 1, 'state' => 'active', 'expires_at' => $order->reservation_expires_at,
+        ]);
+        Http::fake([
+            self::API => fn () => Http::response($this->providerPayment('pending', test: true)),
+            self::API.'/'.self::PAYMENT_ID => fn () => Http::response($this->providerPayment('succeeded', test: true)),
+        ]);
+
+        $this->travel(899)->seconds();
+        $this->get($order->customerUrl())->assertSee('>Оплатить</button>', false);
+        $this->post($this->payUrl($order))->assertRedirect(self::CHECKOUT_URL);
+        $payment = YookassaPayment::query()->sole();
+
+        $this->travel(1)->seconds();
+        $this->get($order->customerUrl())->assertOk()->assertSeeText('Срок резерва истёк')
+            ->assertDontSee('>Оплатить</button>', false);
+        $this->withSession(['checkout.completed_order_id' => $order->id])->get(route('checkout.thanks'))
+            ->assertOk()->assertDontSee('>Оплатить</button>', false);
+        $this->post($this->payUrl($order))->assertConflict();
+        $this->post(route('checkout.payment.completed-order'), ['order_id' => $order->id])->assertConflict();
+        Http::assertSentCount(1);
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
+        $this->assertSame(1, $product->fresh()->available_stock);
+
+        $this->get($payment->return_url)->assertRedirect($order->customerUrl());
+        $this->get($order->customerUrl())->assertSeeText('Перед получением свяжитесь с менеджером');
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame('expired', $order->reservations()->sole()->state);
+        $this->assertSame(1, $product->fresh()->available_stock);
+        $this->assertDatabaseCount('yookassa_payments', 1);
+        $this->assertTrue(OrderNotification::query()->where('type', OrderNotification::PAYMENT_CONFIRMED)->sole()->payload['requires_review']);
     }
 
     public function test_scheduler_checks_payment_even_if_the_buyer_does_not_return(): void

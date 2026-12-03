@@ -74,6 +74,9 @@ class OrderWorkflow
                         app(OrderReservations::class)->release($locked, 'Отмена заказа');
                     } elseif (in_array($target, [Order::STATUS_SHIPPED, Order::STATUS_COMPLETED], true)) {
                         app(OrderReservations::class)->consume($locked);
+                        if ($target === Order::STATUS_COMPLETED && $locked->effectiveDeliveryMethod() === 'delivery') {
+                            app(YookassaSettlements::class)->record($locked);
+                        }
                     }
                 }
                 if ($target === 'in_progress' && ! $locked->assignee_id) {

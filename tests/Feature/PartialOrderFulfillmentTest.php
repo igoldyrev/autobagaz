@@ -6,9 +6,11 @@ use App\Models\AdminActivityLog;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\YookassaPayment;
 use App\Services\OrderPayments;
 use App\Services\OrderReservations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -204,6 +206,95 @@ class PartialOrderFulfillmentTest extends TestCase
         $this->assertSame(0, $first->fresh()->stock);
         $this->assertSame(2, $second->fresh()->stock);
         $this->assertSame(5, $order->reservations()->sum('fulfilled_quantity'));
+    }
+
+    public function test_installation_can_be_settled_after_pickup_without_a_second_charge(): void
+    {
+        [$order, $product, $manager] = $this->paidOrder(2, 2);
+        $order->items()->create(['product_name' => 'Установка', 'quantity' => 1, 'unit_price' => 50, 'total' => 50]);
+        $payment = $this->receiptPayment($order);
+        $this->fulfill($order, $manager, [$product->id => 1])->assertSessionDoesntHaveErrors();
+        $this->fulfill($order, $manager, [$product->id => 1])->assertSessionDoesntHaveErrors();
+        $this->get(route('admin.orders.show', $order))->assertOk()->assertSeeText('Зачесть предоплату');
+        $url = route('admin.orders.settle', $order);
+        $this->post($url, ['quantities' => [1 => 1]])->assertSessionHasErrors('confirmed');
+        $this->post($url, ['confirmed' => 1, 'quantities' => [1 => 2]])->assertSessionHasErrors('receipt');
+        for ($i = 0; $i < 2; $i++) {
+            $this->post($url, ['confirmed' => 1, 'quantities' => [1 => 1]])->assertSessionDoesntHaveErrors();
+        }
+        $this->assertSame([[1], [1], [1 => 1]], $payment->settlements()->orderBy('id')->pluck('quantities')->all());
+
+        $requests = [];
+        Http::preventStrayRequests();
+        Http::fake(['https://api.yookassa.ru/v3/receipts' => function ($request) use (&$requests, $payment) {
+            $key = $request->header('Idempotence-Key')[0];
+            $new = ! isset($requests[$key]);
+            $requests[$key][] = $request->data();
+            if ($new) {
+                return Http::response([], 503);
+            }
+
+            return Http::response(['id' => $key, 'payment_id' => $payment->payment_id, 'type' => 'payment', 'status' => 'pending']);
+        }, 'https://api.yookassa.ru/v3/receipts/*' => fn ($request) => Http::response([
+            'id' => basename($request->url()), 'type' => 'payment', 'payment_id' => $payment->payment_id, 'status' => 'succeeded',
+        ])]);
+        $this->artisan('orders:sync-yookassa')->assertFailed();
+        $this->artisan('orders:sync-yookassa')->assertSuccessful();
+        $this->artisan('orders:sync-yookassa')->assertSuccessful();
+        $this->assertSame(3, $payment->settlements()->where('status', 'succeeded')->count());
+        foreach ($requests as [$first, $retry]) {
+            $this->assertSame($first, $retry);
+            $item = $first['items'][0];
+            $this->assertSame('full_payment', $item['payment_mode']);
+            $this->assertSame('1', $item['quantity']);
+            $this->assertSame($item['amount'], $first['settlements'][0]['amount']);
+            $this->assertSame('prepayment', $first['settlements'][0]['type']);
+        }
+    }
+
+    public function test_delivery_settles_received_parts_and_only_the_remainder_on_completion(): void
+    {
+        [$order, $product, $manager] = $this->paidOrder(3, 3, 'delivery');
+        $payment = $this->receiptPayment($order);
+        $this->fulfill($order, $manager, [$product->id => 1])->assertSessionDoesntHaveErrors();
+        $this->assertSame(0, $payment->settlements()->count());
+        $url = route('admin.orders.settle', $order);
+        $this->post($url, ['quantities' => [2], 'confirmed' => 1])->assertSessionHasErrors('receipt');
+        $this->post($url, ['quantities' => [1], 'confirmed' => 1])->assertSessionDoesntHaveErrors();
+        $this->fulfill($order, $manager, [$product->id => 2])->assertSessionDoesntHaveErrors();
+        $this->put(route('admin.orders.update', $order), [
+            'status' => 'completed', 'expected_status' => 'shipped', 'expected_terms_version' => 0,
+            'expected_fulfillment_version' => 2, 'fulfillment_confirmed' => 1,
+        ])->assertSessionDoesntHaveErrors();
+        $this->assertSame([[1], [2]], $payment->settlements()->orderBy('id')->pluck('quantities')->all());
+    }
+
+    public function test_unknown_receipt_result_after_idempotency_window_requires_review(): void
+    {
+        [$order, $product, $manager] = $this->paidOrder(1, 1);
+        $payment = $this->receiptPayment($order);
+        $this->fulfill($order, $manager, [$product->id => 1])->assertSessionDoesntHaveErrors();
+        $receipt = $payment->settlements()->sole();
+        $receipt->update(['first_attempt_at' => now()->subDay()]);
+        Http::fake();
+        $this->artisan('orders:sync-yookassa')->assertFailed();
+        $this->assertSame('review', $receipt->fresh()->status);
+        Http::assertNothingSent();
+        $this->get(route('admin.orders.show', $order))->assertOk()->assertSeeText('Требует сверки');
+    }
+
+    private function receiptPayment(Order $order): YookassaPayment
+    {
+        config(['services.yookassa.shop_id' => '123', 'services.yookassa.secret_key' => 'fixture']);
+        $items = $order->items()->orderBy('id')->get()->map(fn ($item) => [
+            'description' => $item->product_name, 'quantity' => (string) $item->quantity,
+            'amount' => ['value' => $item->unit_price, 'currency' => 'RUB'], 'vat_code' => 1,
+            'payment_subject' => $item->product_id ? 'commodity' : 'service', 'payment_mode' => 'full_prepayment',
+        ]);
+
+        return $order->yookassaPayments()->create(['shop_id' => '123', 'request_id' => (string) Str::uuid(),
+            'payment_id' => (string) Str::uuid(), 'return_url' => 'https://example.test', 'status' => 'succeeded',
+            'amount' => $order->items()->sum('total'), 'receipt' => ['customer' => ['email' => $order->email], 'items' => $items->all()]]);
     }
 
     private function paidOrder(int $stock, int $quantity, string $delivery = 'pickup', ?Product $additional = null): array

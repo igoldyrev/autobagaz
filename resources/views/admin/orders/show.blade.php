@@ -51,6 +51,7 @@
                     </form>
                 @endif
                 @include('admin.orders._fulfillment')
+                @include('admin.orders._settlements')
                 @foreach ($order->reservations as $reservation)
                     @if ($reservation->returned_quantity < $reservation->fulfilled_quantity)
                         <details>

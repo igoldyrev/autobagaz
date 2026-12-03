@@ -247,6 +247,9 @@ class OrderReservations
         }
         $order->forceFill(['fulfillment_version' => $order->fulfillment_version + 1])->save();
         $order->unsetRelation('reservations');
+        if ($order->effectiveDeliveryMethod() === 'pickup') {
+            app(YookassaSettlements::class)->record($order, pickup: $quantities);
+        }
     }
 
     public function receiveReturn(Order $order, User $actor, int $productId, int $quantity, string $reason, int $expectedReturned): void
