@@ -1,0 +1,3 @@
+@extends('layouts.admin')
+@section('title', 'Новая конфигурация')
+@section('body')<div class="admin-shell">@include('admin.partials.header')<main class="admin-content admin-content--form">@include('admin.partials.flash')<p class="eyebrow">{{ $vehicleMake->name }} {{ $vehicleModel->name }} · {{ $vehicleGeneration->name }}</p><h1>Добавить конфигурацию</h1><form class="admin-form" method="POST" action="{{ route('admin.vehicles.vehicle-configurations.store', [$vehicleMake, $vehicleModel, $vehicleGeneration]) }}">@include('admin.vehicles.vehicle-configurations._form')</form></main></div>@endsection
