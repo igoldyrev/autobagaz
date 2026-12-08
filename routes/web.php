@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminActivityController;
+use App\Http\Controllers\Admin\ArchiveController;
 use App\Http\Controllers\Admin\AutoBoxManufacturerController;
 use App\Http\Controllers\Admin\AutoBoxProductController;
 use App\Http\Controllers\Admin\BikeRackManufacturerController;
@@ -157,6 +158,18 @@ Route::middleware(['auth', 'auth.session', 'admin', 'admin.presence', 'admin.act
     });
 
     Route::middleware('permission:orders.manage')->group(function () {
+        foreach ([
+            'orders' => AdminOrderController::class,
+            'rental-requests' => RentalRequestController::class,
+            'callback-requests' => AdminCallbackRequestController::class,
+        ] as $section => $controller) {
+            Route::get($section.'/archive', [$controller, 'index'])->name($section.'.archive');
+            Route::post($section.'/archive/preview', [ArchiveController::class, 'preview'])->defaults('section', $section)->name($section.'.archive.preview');
+            Route::post($section.'/archive', [ArchiveController::class, 'selected'])->defaults('section', $section)->name($section.'.archive.selected');
+            Route::post($section.'/{record}/archive', [ArchiveController::class, 'store'])->whereNumber('record')->defaults('section', $section)->name($section.'.archive.store');
+            Route::delete($section.'/{record}/archive', [ArchiveController::class, 'destroy'])->whereNumber('record')->defaults('section', $section)->name($section.'.archive.destroy');
+        }
+
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order}/settlements', [AdminOrderController::class, 'settle'])->name('orders.settle');

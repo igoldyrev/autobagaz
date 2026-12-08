@@ -8,7 +8,8 @@
         <div class="page-heading"><div><p class="eyebrow">Заявка на прокат</p><h1>№{{ $rental->id }}</h1></div></div>
         <div class="order-page-meta">
             <p class="admin-content__lead">{{ $rental->created_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}</p>
-            <a class="button button--secondary button--inline" href="{{ route('admin.rental-requests.index') }}">← К списку заявок</a>
+            @include('admin.partials.archive-actions', ['section' => 'admin.rental-requests', 'record' => $rental])
+            <a class="button button--secondary button--inline" href="{{ route($rental->archived_at ? 'admin.rental-requests.archive' : 'admin.rental-requests.index') }}">{{ $rental->archived_at ? '← К архиву' : '← К списку заявок' }}</a>
         </div>
         @include('admin.rental-requests._help')
         @include('admin.rental-requests._processing-panel')

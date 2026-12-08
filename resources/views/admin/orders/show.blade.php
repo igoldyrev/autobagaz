@@ -9,7 +9,8 @@
             <div class="page-heading"><div><p class="eyebrow">Заказ</p><h1>{{ $order->number }}</h1></div></div>
             <div class="order-page-meta">
                 <p class="admin-content__lead">{{ $order->created_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}</p>
-                <a class="button button--secondary button--inline" href="{{ route('admin.orders.index') }}">← К списку заказов</a>
+                @include('admin.partials.archive-actions', ['section' => 'admin.orders', 'record' => $order])
+                <a class="button button--secondary button--inline" href="{{ route($order->archived_at ? 'admin.orders.archive' : 'admin.orders.index') }}">{{ $order->archived_at ? '← К архиву' : '← К списку заказов' }}</a>
             </div>
             @include('admin.orders._help')
             @include('admin.partials.processing-panel', ['record' => $order, 'updateUrl' => route('admin.orders.update', $order)])

@@ -8,10 +8,13 @@
         <main class="admin-content">
             @include('admin.partials.flash')
             <div class="page-heading"><div><p class="eyebrow">Обратный звонок №{{ $callbackRequest->id }}</p><h1>{{ $callbackRequest->name }}</h1><p class="admin-content__lead">{{ $callbackRequest->created_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}</p></div></div>
-            <a class="button button--secondary button--inline" href="{{ route('admin.callback-requests.index', $callbackRequest->archived_at ? ['archived' => 1] : []) }}">← К списку заявок</a>
+            <div class="order-page-meta">
+                @include('admin.partials.archive-actions', ['section' => 'admin.callback-requests', 'record' => $callbackRequest])
+                <a class="button button--secondary button--inline" href="{{ route($callbackRequest->archived_at ? 'admin.callback-requests.archive' : 'admin.callback-requests.index') }}">{{ $callbackRequest->archived_at ? '← К архиву' : '← К списку заявок' }}</a>
+            </div>
             @include('admin.callback-requests._help')
-            @if ($callbackRequest->archived_at)
-                <p class="admin-content__lead">В архиве с {{ $callbackRequest->archived_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}. @if ($callbackRequest->anonymized_at) Контактные данные удалены {{ $callbackRequest->anonymized_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}. @else Контактные данные ожидают удаления. @endif</p>
+            @if ($callbackRequest->anonymized_at)
+                <p class="admin-content__lead">Контактные данные удалены {{ $callbackRequest->anonymized_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}.</p>
             @endif
             @unless ($callbackRequest->anonymized_at)
                 @include('admin.partials.processing-panel', ['record' => $callbackRequest, 'assigneeExpanded' => true, 'updateUrl' => route('admin.callback-requests.update', $callbackRequest)])

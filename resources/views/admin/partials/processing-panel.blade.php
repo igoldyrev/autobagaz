@@ -39,7 +39,7 @@
                 </details>
             @endif
         @endforeach
-        @if ($record->isClosed() && auth()->user()->canReopenOrders())
+        @if ($record->isClosed() && empty($record->archived_at) && auth()->user()->canReopenOrders())
             <form method="POST" action="{{ $updateUrl }}" onsubmit="return confirm('Вернуть запись в работу?')">
                 @csrf @method('PUT')
                 <input type="hidden" name="expected_status" value="{{ $record->status }}">

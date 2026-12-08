@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasResponseTracking;
+use App\Models\Concerns\SearchesRequestContacts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RentalRequest extends Model
 {
-    use HasResponseTracking;
+    use HasResponseTracking, SearchesRequestContacts;
 
     public const STATUS_COMPLETED = 'completed';
 
@@ -19,7 +20,7 @@ class RentalRequest extends Model
 
     protected function casts(): array
     {
-        $casts = ['version' => 'integer', 'quantity' => 'integer', 'original_request' => 'array', 'starts_on' => 'date', 'ends_on' => 'date'];
+        $casts = ['version' => 'integer', 'quantity' => 'integer', 'original_request' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'archived_at' => 'datetime'];
         foreach (['daily_price', 'rental_total', 'rental_paid', 'buyout_price', 'deposit_required', 'deposit_received', 'deposit_returned', 'deposit_withheld', 'deposit_applied', 'buyout_paid'] as $field) {
             $casts[$field] = 'decimal:2';
         }

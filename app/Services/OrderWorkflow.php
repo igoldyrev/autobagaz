@@ -46,6 +46,11 @@ class OrderWorkflow
             $previousStatus = $locked->status;
 
             if (isset($data['status'])) {
+                if ($locked->archived_at !== null) {
+                    throw ValidationException::withMessages([
+                        'status' => $locked instanceof Order ? 'Сначала верните заказ из архива.' : 'Сначала верните заявку из архива.',
+                    ]);
+                }
                 if ($locked->status !== $data['expected_status']) {
                     throw ValidationException::withMessages(['status' => 'Запись уже изменена другим сотрудником. Обновите страницу.']);
                 }

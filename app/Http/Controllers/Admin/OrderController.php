@@ -22,6 +22,7 @@ class OrderController extends Controller
 {
     public function index(Request $request): View
     {
+        $archived = $request->routeIs('admin.orders.archive');
         $filters = $request->validate(['search' => ['nullable', 'string', 'max:120'], 'response' => ['nullable', Rule::in(['waiting', 'overdue', 'answered'])]]);
         $search = trim($filters['search'] ?? '');
         $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)).'%';
@@ -32,6 +33,7 @@ class OrderController extends Controller
         }
 
         $orders = Order::query()->with('assignee', 'acceptedTermsVersion', 'reservations')
+            ->when($archived, fn ($query) => $query->whereNotNull('archived_at'), fn ($query) => $query->unarchived())
             ->responseState($filters['response'] ?? null)
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->boolean('mine'), fn ($query) => $query->where('assignee_id', $request->user()->id))
@@ -51,11 +53,12 @@ class OrderController extends Controller
                     }
                 });
             })
-            ->latest()
+            ->latest($archived ? 'archived_at' : 'created_at')
+            ->latest('id')
             ->paginate(30)
             ->withQueryString();
 
-        return view('admin.orders.index', ['orders' => $orders, 'managers' => app(OrderWorkflow::class)->managers()]);
+        return view('admin.orders.index', ['orders' => $orders, 'archived' => $archived, 'managers' => app(OrderWorkflow::class)->managers()]);
     }
 
     public function show(Request $request, Order $order, YookassaSettlements $settlements): View

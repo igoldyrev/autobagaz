@@ -17,6 +17,7 @@ class RentalRequestController extends Controller
 {
     public function index(Request $request): View
     {
+        $archived = $request->routeIs('admin.rental-requests.archive');
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', Rule::in(array_keys(RentalRequest::statusLabels()))],
@@ -26,22 +27,15 @@ class RentalRequestController extends Controller
         ]);
         $records = RentalRequest::query()->with('assignee')
             ->responseState($filters['response'] ?? null)
+            ->contactSearch($filters['search'] ?? null)
+            ->when($archived, fn ($q) => $q->whereNotNull('archived_at')->latest('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($request->boolean('mine'), fn ($q) => $q->where('assignee_id', $request->user()->id))
             ->when(! $request->boolean('mine') && ($filters['assignee_id'] ?? null), fn ($q) => $q->where('assignee_id', $filters['assignee_id']))
             ->when($request->boolean('overdue'), fn ($q) => $q->where('status', 'rented')->where('ends_on', '<', now(config('app.display_timezone'))->toDateString()))
-            ->when($filters['search'] ?? null, function ($q, $search): void {
-                $phone = preg_replace('/[^0-9]/', '', $search);
-                $literal = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
-                $q->where(function ($q) use ($search, $phone, $literal): void {
-                    $q->where('id', ctype_digit($search) ? (int) $search : 0)->orWhereRaw("name LIKE ? ESCAPE '!'", [$literal]);
-                    if ($phone !== '') {
-                        $q->orWhereRaw("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '+', ''), '-', ''), '(', ''), ')', '') LIKE ?", ['%'.$phone.'%']);
-                    }
-                });
-            })->latest('id')->paginate(30)->withQueryString();
+            ->latest('id')->paginate(30)->withQueryString();
 
-        return view('admin.rental-requests.index', ['records' => $records, 'managers' => app(OrderWorkflow::class)->managers()]);
+        return view('admin.rental-requests.index', ['records' => $records, 'archived' => $archived, 'managers' => app(OrderWorkflow::class)->managers()]);
     }
 
     public function show(RentalRequest $rentalRequest): View
