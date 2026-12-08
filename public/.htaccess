@@ -16,6 +16,11 @@ php_value post_max_size 70M
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
+    # Redirect known PHP URLs from the old storefront.
+    RewriteCond %{HTTP_HOST} ^(www\.)?autobagaz\.ru$ [NC]
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteRule ^(autobox|autobagazhniki|contacts)\.php/?$ https://autobagaz.ru/$1 [R=301,L]
+
     # Canonical host after the new application is moved to the main domain.
     RewriteCond %{HTTP_HOST} ^www\.autobagaz\.ru$ [NC]
     RewriteRule ^ https://autobagaz.ru%{REQUEST_URI} [L,R=301,NE]
