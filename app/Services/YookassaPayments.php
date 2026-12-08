@@ -135,6 +135,29 @@ class YookassaPayments
         return $data;
     }
 
+    public function hasPendingRefund(string $paymentId, ?string $shopId = null): bool
+    {
+        $unavailable = fn () => ValidationException::withMessages([
+            'archive' => 'Не удалось проверить возвраты в ЮKassa. Повторите попытку позже.',
+        ]);
+        if (! self::enabled() || ($shopId !== null && $shopId !== $this->shopId())) {
+            throw $unavailable();
+        }
+
+        try {
+            $response = $this->client()->get('/refunds', ['payment_id' => $paymentId, 'status' => 'pending', 'limit' => 1]);
+        } catch (ConnectionException) {
+            throw $unavailable();
+        }
+
+        $items = $response->json('items');
+        if (! $response->successful() || $response->json('type') !== 'list' || ! is_array($items) || ! array_is_list($items)) {
+            throw $unavailable();
+        }
+
+        return $items !== [];
+    }
+
     public function syncRefund(string $refundId, string $paymentId): bool
     {
         if (! self::enabled()) {

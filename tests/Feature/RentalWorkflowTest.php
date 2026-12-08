@@ -344,6 +344,42 @@ class RentalWorkflowTest extends TestCase
         $this->get(route('admin.rental-requests.index', ['search' => '+7 (900) 123-45-67', 'mine' => 1, 'response' => 'answered']))->assertOk()->assertSee('№'.$r->id);
     }
 
+    public function test_rental_archive_checks_balances_and_restores_a_closed_request(): void
+    {
+        $manager = $this->manager();
+        $ready = $this->rental(['name' => 'Завершённый прокат', 'status' => 'completed', 'rental_paid' => 300]);
+        $unsettled = $this->rental(['status' => 'completed', 'deposit_received' => 10000]);
+        $active = $this->rental(['status' => 'rented']);
+        $selection = ['records' => [$ready->id, $unsettled->id, $active->id]];
+        $this->actingAs($manager)->get(route('admin.rental-requests.index'))->assertOk()
+            ->assertSee('processing-filters--wide-search')->assertSee(route('admin.rental-requests.archive'));
+        $this->post(route('admin.rental-requests.archive.preview'), $selection)->assertOk()
+            ->assertSeeInOrder(['№'.$ready->id, '№'.$unsettled->id, '№'.$active->id])
+            ->assertSee('Сначала закройте расчёты по залогу или верните документ.');
+        $this->assertNull($ready->fresh()->archived_at);
+        $this->post(route('admin.rental-requests.archive.selected'), $selection)
+            ->assertRedirect(route('admin.rental-requests.index'))->assertSessionHas('archive_errors', [
+                '№'.$unsettled->id.' — Сначала закройте расчёты по залогу или верните документ. Сначала закройте расчёты по оплате аренды.',
+                '№'.$active->id.' — Архивировать можно только закрытую заявку.',
+            ]);
+        $this->assertNotNull($ready->fresh()->archived_at);
+        $this->assertNull($unsettled->fresh()->archived_at);
+        $this->assertNull($active->fresh()->archived_at);
+        $this->get(route('admin.rental-requests.index'))->assertDontSee($ready->name);
+        $this->get(route('admin.rental-requests.archive', ['search' => '8 (900) 123-45-67', 'status' => 'completed']))
+            ->assertOk()->assertSee($ready->name);
+        $this->get(route('admin.rental-requests.show', $ready))->assertOk()->assertSee('Вернуть из архива');
+        $this->delete(route('admin.rental-requests.archive.destroy', $ready))->assertSessionHasNoErrors();
+        $this->get(route('admin.rental-requests.index'))->assertSee($ready->name);
+        $this->assertSame('completed', $ready->fresh()->status);
+        $this->assertSame('300.00', $ready->fresh()->rental_paid);
+        foreach (['Заявка перенесена в архив', 'Заявка возвращена из архива'] as $description) {
+            $this->assertDatabaseHas('admin_activity_logs', [
+                'user_id' => $manager->id, 'subject_type' => 'rental_request', 'subject_id' => $ready->id, 'description' => $description,
+            ]);
+        }
+    }
+
     public function test_overdue_return_and_extension_use_saved_tariff(): void
     {
         $this->actingAs($this->manager());

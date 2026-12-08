@@ -140,7 +140,7 @@ class AdminMonitoringReport
     /** @return array<string, mixed> */
     private function orders(CarbonImmutable $start, CarbonImmutable $end): array
     {
-        $statistics = Order::query()
+        $statistics = Order::query()->unarchived()
             ->selectRaw('status, COUNT(*) as aggregate_count, COALESCE(SUM(total), 0) as aggregate_amount')
             ->groupBy('status')
             ->get()
@@ -177,8 +177,8 @@ class AdminMonitoringReport
     private function callbackRequests(): array
     {
         return [
-            'new' => CallbackRequest::query()->where('status', CallbackRequest::STATUS_NEW)->count(),
-            'unclosed' => CallbackRequest::query()->whereIn('status', [
+            'new' => CallbackRequest::query()->whereNull('archived_at')->where('status', CallbackRequest::STATUS_NEW)->count(),
+            'unclosed' => CallbackRequest::query()->whereNull('archived_at')->whereIn('status', [
                 CallbackRequest::STATUS_NEW,
                 CallbackRequest::STATUS_IN_PROGRESS,
             ])->count(),

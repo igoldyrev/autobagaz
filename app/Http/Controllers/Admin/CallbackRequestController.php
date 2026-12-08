@@ -15,18 +15,24 @@ class CallbackRequestController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = $request->validate(['response' => ['nullable', Rule::in(['waiting', 'overdue', 'answered'])]]);
+        $archived = $request->routeIs('admin.callback-requests.archive') || $request->boolean('archived');
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:120'],
+            'response' => ['nullable', Rule::in(['waiting', 'overdue', 'answered'])],
+        ]);
         $callbackRequests = CallbackRequest::query()->with('assignee')
             ->responseState($filters['response'] ?? null)
-            ->when($request->boolean('archived'), fn ($query) => $query->whereNotNull('archived_at'), fn ($query) => $query->whereNull('archived_at'))
+            ->contactSearch($filters['search'] ?? null)
+            ->when($archived, fn ($query) => $query->whereNotNull('archived_at'), fn ($query) => $query->whereNull('archived_at'))
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->boolean('mine'), fn ($query) => $query->where('assignee_id', $request->user()->id))
             ->when(! $request->boolean('mine') && $request->filled('assignee_id'), fn ($query) => $query->where('assignee_id', $request->input('assignee_id')))
-            ->latest()
+            ->latest($archived ? 'archived_at' : 'created_at')
+            ->latest('id')
             ->paginate(30)
             ->withQueryString();
 
-        return view('admin.callback-requests.index', ['callbackRequests' => $callbackRequests, 'managers' => app(OrderWorkflow::class)->managers()]);
+        return view('admin.callback-requests.index', ['callbackRequests' => $callbackRequests, 'archived' => $archived, 'managers' => app(OrderWorkflow::class)->managers()]);
     }
 
     public function show(CallbackRequest $callbackRequest): View

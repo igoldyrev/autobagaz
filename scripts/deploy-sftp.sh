@@ -6,7 +6,7 @@ readonly DEFAULT_HOST="9082410193.myjino.ru"
 readonly DEFAULT_PORT="2222"
 readonly DEFAULT_USER="9082410193"
 readonly DEFAULT_REMOTE_ROOT="apps/autobagaz"
-readonly DEFAULT_SITE_URL="https://new.autobagaz.ru"
+readonly DEFAULT_SITE_URL="https://autobagaz.ru"
 
 DRY_RUN=false
 INITIALIZE=false
@@ -17,7 +17,7 @@ usage() {
     cat <<'EOF'
 Usage: scripts/deploy-sftp.sh [options]
 
-Publishes changed application files to new.autobagaz.ru over SFTP.
+Publishes changed application files to autobagaz.ru over SFTP.
 Changes are detected using a SHA-256 manifest stored outside the public web root.
 
 Options:

@@ -70,7 +70,7 @@ class DashboardController extends Controller
         }
 
         if ($canManageOrders) {
-            $newOrders = Order::query()->where('status', Order::STATUS_NEW)->count();
+            $newOrders = Order::query()->unarchived()->where('status', Order::STATUS_NEW)->count();
             $newCallbackRequests = CallbackRequest::query()->whereNull('archived_at')->where('status', CallbackRequest::STATUS_NEW)->count();
             if ($newOrders > 0) {
                 $attentionItems[] = [
@@ -123,7 +123,7 @@ class DashboardController extends Controller
     /** @return array{label: string, total: int, amount: float, url: string} */
     private function orderStatistic(string $status, string $label): array
     {
-        $query = Order::query()->where('status', $status);
+        $query = Order::query()->unarchived()->where('status', $status);
 
         return [
             'label' => $label,

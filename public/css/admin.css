@@ -405,6 +405,9 @@ a.product-section-card:hover { border-color: #df4b1f; box-shadow: 0 14px 34px rg
 .processing-filters { flex-wrap: wrap; align-items: end; gap: 16px; }
 .processing-filters .field { min-width: 180px; margin: 0; }
 .processing-filters .processing-filters__search { flex: 1 1 280px; }
+.processing-filters--wide-search .field { flex: 1 1 160px; min-width: 0; }
+.processing-filters--wide-search .processing-filters__search { flex-basis: 100%; }
+.processing-filters--wide-search .processing-filters__search input { width: 100%; }
 .processing-filters .processing-filters__mine { align-self: flex-end; min-height: 44px; white-space: nowrap; cursor: pointer; }
 .processing-filters > .button { min-height: 44px; }
 .processing-panel, .order-details, .processing-history { margin-top: 24px; padding: 24px; }
@@ -452,6 +455,7 @@ a.product-section-card:hover { border-color: #df4b1f; box-shadow: 0 14px 34px rg
 @media (max-width: 600px) {
     .processing-panel, .order-details, .processing-history { padding: 18px; }
     .processing-filters .field, .processing-filters > .button { width: 100%; }
+    .processing-filters--wide-search .field { flex-basis: 100%; }
     .processing-assignee .field { max-width: none; }
 }
 
@@ -538,6 +542,7 @@ a.product-section-card:hover { border-color: #df4b1f; box-shadow: 0 14px 34px rg
 .processing-table time { font-size: 12px; }
 .processing-table time small { display: block; color: #7a8490; font-size: 12px; }
 .processing-table--orders td[data-label="Статус"] > small { display: block; margin-top: 4px; }
+.processing-table__select-record { position: relative; z-index: 2; }
 .processing-table--orders .processing-table__number { width: 9%; }
 .processing-table--orders .processing-table__date { width: 8%; }
 .processing-table--orders .processing-table__status { width: 14%; }

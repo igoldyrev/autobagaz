@@ -48,7 +48,12 @@ class Order extends Model
 
     protected function casts(): array
     {
-        return ['fulfillment_version' => 'integer', 'consent_accepted_at' => 'datetime', 'total' => 'decimal:2', 'vehicle_snapshot' => 'array', 'checkout_terms' => 'array', 'reservation_started_at' => 'datetime', 'reservation_expires_at' => 'datetime', 'paid_at' => 'datetime', 'paid_amount' => 'decimal:2'];
+        return ['fulfillment_version' => 'integer', 'consent_accepted_at' => 'datetime', 'total' => 'decimal:2', 'vehicle_snapshot' => 'array', 'checkout_terms' => 'array', 'reservation_started_at' => 'datetime', 'reservation_expires_at' => 'datetime', 'paid_at' => 'datetime', 'paid_amount' => 'decimal:2', 'archived_at' => 'datetime'];
+    }
+
+    public function scopeUnarchived(Builder $query): Builder
+    {
+        return $query->whereNull('archived_at');
     }
 
     public function reservations(): HasMany

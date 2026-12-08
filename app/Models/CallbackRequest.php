@@ -4,11 +4,12 @@ namespace App\Models;
 
 use App\Models\Concerns\HasProcessingWorkflow;
 use App\Models\Concerns\HasResponseTracking;
+use App\Models\Concerns\SearchesRequestContacts;
 use Illuminate\Database\Eloquent\Model;
 
 class CallbackRequest extends Model
 {
-    use HasProcessingWorkflow, HasResponseTracking;
+    use HasProcessingWorkflow, HasResponseTracking, SearchesRequestContacts;
 
     public const STATUS_NEW = 'new';
 

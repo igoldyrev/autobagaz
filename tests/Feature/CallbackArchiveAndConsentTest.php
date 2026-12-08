@@ -114,6 +114,47 @@ class CallbackArchiveAndConsentTest extends TestCase
         $this->assertSame(PersonalDataConsent::attributes()['consent_text'], $record->consent_text);
     }
 
+    public function test_manual_archive_preserves_contacts_until_the_scheduled_anonymization(): void
+    {
+        $manager = User::factory()->create(['is_admin' => true, 'role' => User::ROLE_ADMINISTRATOR]);
+        $closed = CallbackRequest::query()->create([
+            'name' => 'Готовый звонок', 'phone' => '+79001112233', 'status' => 'completed', 'assignee_id' => $manager->id,
+        ]);
+        $open = CallbackRequest::query()->create(['name' => 'Новый звонок', 'phone' => '+79003332211']);
+        $selection = ['records' => [$closed->id, $open->id]];
+        $this->actingAs($manager)->get(route('admin.callback-requests.index'))->assertOk()
+            ->assertSee('processing-filters--wide-search')->assertSee(route('admin.callback-requests.archive'));
+        $this->post(route('admin.callback-requests.archive.preview'), $selection)->assertOk()
+            ->assertSeeInOrder(['№'.$closed->id, '№'.$open->id])->assertSee('Архивировать можно только закрытую заявку.');
+        $this->post(route('admin.callback-requests.archive.selected'), $selection)->assertSessionHas('archive_errors', [
+            '№'.$open->id.' — Архивировать можно только закрытую заявку.',
+        ]);
+        $this->get(route('admin.callback-requests.index'))->assertSee($open->name)->assertDontSee($closed->name);
+        foreach (['№'.$closed->id, 'Готовый', '8 (900) 111-22-33'] as $search) {
+            $this->get(route('admin.callback-requests.archive', ['search' => $search, 'mine' => 1]))
+                ->assertOk()->assertSee($closed->name);
+        }
+        $this->get(route('admin.callback-requests.show', $closed))->assertSee($closed->phone)->assertSee('Вернуть из архива');
+        $this->put(route('admin.callback-requests.update', $closed), ['status' => 'in_progress', 'expected_status' => 'completed'])
+            ->assertSessionHasErrors('status');
+        $this->delete(route('admin.callback-requests.archive.destroy', $closed))->assertSessionHasNoErrors();
+        $this->assertSame($closed->phone, $closed->fresh()->phone);
+        $this->assertSame('completed', $closed->fresh()->status);
+        $this->assertNull($closed->fresh()->archived_at);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $manager->id, 'subject_type' => 'callback_request', 'subject_id' => $closed->id,
+            'description' => 'Заявка возвращена из архива',
+        ]);
+
+        $this->post(route('admin.callback-requests.archive.store', $closed))->assertSessionHasNoErrors();
+        $closed->forceFill(['created_at' => now()->subDays(90)])->save();
+        $this->artisan('callbacks:archive')->assertSuccessful();
+        $this->delete(route('admin.callback-requests.archive.destroy', $closed))
+            ->assertSessionHasErrors(['archive' => 'Обезличенную заявку нельзя вернуть из архива.']);
+        $this->get(route('admin.callback-requests.show', $closed))->assertDontSee($closed->phone)->assertDontSee('Вернуть из архива');
+        $this->assertNotNull($closed->fresh()->archived_at);
+    }
+
     public function test_published_documents_and_callback_form_describe_contact_removal(): void
     {
         $this->get(route('home'))->assertOk()->assertSee('id="callback-consent"', false);

@@ -1,4 +1,4 @@
-<form method="GET" class="toolbar processing-filters">
+<form method="GET" action="{{ $indexUrl }}" @class(['toolbar', 'processing-filters', 'processing-filters--wide-search' => $wideSearch ?? false])>
     @if ($showOrderSearch ?? false)
         <label class="field processing-filters__search"><span>{{ $searchLabel ?? 'Поиск заказа' }}</span><input type="search" name="search" value="{{ request('search') }}" maxlength="120" placeholder="{{ $searchPlaceholder ?? 'Номер, телефон или email' }}"></label>
         @error('search')<p class="field__error">{{ $message }}</p>@enderror
@@ -22,12 +22,12 @@
         @endforeach
     </select></label>
     <label class="checkbox processing-filters__mine"><input type="checkbox" name="mine" value="1" @checked(request()->boolean('mine'))> Только мои</label>
-    @if ($showArchiveFilter ?? false)
-        <label class="checkbox processing-filters__mine"><input type="checkbox" name="archived" value="1" @checked(request()->boolean('archived'))> Архив заявок</label>
-    @endif
     @if ($showOverdueReturnFilter ?? false)
         <label class="checkbox processing-filters__mine"><input type="checkbox" name="overdue" value="1" @checked(request()->boolean('overdue'))> Просрочен возврат</label>
     @endif
     <button type="submit" class="button button--secondary button--inline">Показать</button>
     <a class="button button--secondary button--inline" href="{{ $indexUrl }}">Сбросить</a>
+    @if ($showArchiveAction ?? false)
+        <button type="submit" class="button button--secondary button--inline" form="archive-selected-records">Архивировать</button>
+    @endif
 </form>
