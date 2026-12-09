@@ -429,6 +429,7 @@ for file in "${DELETED_FILES[@]}"; do
     printf '%s\n' "-get $(sftp_quote "$REMOTE_ROOT/$file") $(sftp_quote "$BACKUP_DIR/$file")" >> "$SFTP_BATCH"
 done
 while IFS= read -r directory; do
+    [[ -n "$directory" ]] || continue
     printf '%s\n' "-mkdir $(sftp_quote "$REMOTE_ROOT/$directory")" >> "$SFTP_BATCH"
 done < <(printf '%s\n' "${!REMOTE_DIRS[@]}" | sort)
 printf '%s\n' "-mkdir $(sftp_quote "$REMOTE_ROOT/storage/app/deploy")" >> "$SFTP_BATCH"
@@ -436,6 +437,7 @@ for file in "${CHANGED_FILES[@]}"; do
     printf '%s\n' "put $(sftp_quote "$PROJECT_ROOT/$file") $(sftp_quote "$REMOTE_ROOT/$file")" >> "$SFTP_BATCH"
 done
 while IFS= read -r file; do
+    [[ -n "$file" ]] || continue
     printf '%s\n' "-rm $(sftp_quote "$REMOTE_ROOT/$file")" >> "$SFTP_BATCH"
 done < <(printf '%s\n' "${DELETED_FILES[@]}" | sort)
 printf '%s\n' "put $(sftp_quote "$LOCAL_MANIFEST") $(sftp_quote "$PENDING_REMOTE_MANIFEST")" >> "$SFTP_BATCH"

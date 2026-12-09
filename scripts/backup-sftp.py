@@ -24,7 +24,7 @@ HOST = os.environ.get("DEPLOY_SFTP_HOST", "9082410193.myjino.ru")
 PORT = os.environ.get("DEPLOY_SFTP_PORT", "2222")
 USER = os.environ.get("DEPLOY_SFTP_USER", "9082410193")
 REMOTE = os.environ.get("DEPLOY_REMOTE_ROOT", "apps/autobagaz")
-URL = os.environ.get("DEPLOY_SITE_URL", "https://new.autobagaz.ru")
+URL = os.environ.get("DEPLOY_SITE_URL", "https://autobagaz.ru")
 
 
 def quote(value):

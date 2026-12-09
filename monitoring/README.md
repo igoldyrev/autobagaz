@@ -1,7 +1,7 @@
 # Внешний монитор на Aeza
 
 Монитор запускается на `89.22.236.179` (SSH: `ssh -p 2233 root@89.22.236.179`).
-Он проверяет HTTPS главных страниц `new.autobagaz.ru` и `igoldyrev.ru`, а также
+Он проверяет HTTPS главных страниц `autobagaz.ru` и `igoldyrev.ru`, а также
 свежесть работы сборщика через защищённый
 `https://igoldyrev.ru/internal/monitoring/collector-heartbeat`.
 Код endpoint находится в проекте `igoldyrev.ru`.
