@@ -89,19 +89,23 @@
                     <h2 id="cart-roof-rack-cross-sell-title">Всё необходимое для установки</h2>
                     <p class="cart-roof-rack-cross-sell__vehicle">Для вашего автомобиля — совместимый багажник:</p>
                     <p><strong><a href="{{ route('products.show', $recommendedRoofRack) }}">{{ $recommendedRoofRack->name }}</a></strong> · {{ number_format((float) $recommendedRoofRack->price, 0, ',', ' ') }} ₽</p>
-                    <form method="POST" action="{{ route('cart.store', $recommendedRoofRack) }}">
-                        @csrf
-                        <button class="button button__buy" type="submit">Добавить багажник</button>
-                    </form>
                     <p class="cart-roof-rack-cross-sell__total">Итого с багажником: {{ number_format((float) $total + (float) $recommendedRoofRack->price, 0, ',', ' ') }} ₽</p>
-                    @include('catalog.products._crossbar_preference', ['crossbarPreferenceAction' => route('cart.crossbars.update')])
+                    <div class="cart-roof-rack-cross-sell__actions">
+                        <form method="POST" action="{{ route('cart.store', $recommendedRoofRack) }}">
+                            @csrf
+                            <button class="button button__buy" type="submit">Добавить багажник</button>
+                        </form>
+                        @include('catalog.products._crossbar_preference', ['crossbarPreferenceAction' => route('cart.crossbars.update')])
+                    </div>
                 </section>
             @elseif ($roofRackAccessory)
                 <section class="cart-roof-rack-cross-sell" aria-labelledby="cart-roof-rack-cross-sell-title">
                     <h2 id="cart-roof-rack-cross-sell-title">Для установки требуется багажник на крышу</h2>
                     <p>«<a href="{{ route('products.show', $roofRackAccessory) }}">{{ $roofRackAccessory->name }}</a>» устанавливается на поперечины.</p>
-                    <a class="button button--secondary" href="{{ route('catalog.vehicle-fitment.index', ['redirect_to' => 'roof-racks']) }}">Подобрать совместимый багажник</a>
-                    @include('catalog.products._crossbar_preference', ['crossbarPreferenceAction' => route('cart.crossbars.update')])
+                    <div class="cart-roof-rack-cross-sell__actions">
+                        <a class="button button__buy" href="{{ route('catalog.vehicle-fitment.index', ['redirect_to' => 'roof-racks']) }}">Подобрать совместимый багажник</a>
+                        @include('catalog.products._crossbar_preference', ['crossbarPreferenceAction' => route('cart.crossbars.update')])
+                    </div>
                 </section>
             @endif
             <div class="cart-page__total">

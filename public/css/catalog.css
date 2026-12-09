@@ -560,7 +560,7 @@ a.catalog-pagination__item:hover, a.catalog-pagination__item:focus-visible { bor
 .product-roof-rack-cross-sell__kit { display: grid; gap: 8px; margin: 0; }
 .product-roof-rack-cross-sell__kit > div { display: flex; justify-content: space-between; gap: 16px; }
 .product-roof-rack-cross-sell__kit dt, .product-roof-rack-cross-sell__kit dd { margin: 0; }
-.product-roof-rack-cross-sell__kit a, .cart-roof-rack-cross-sell a { color: #174d27; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.product-roof-rack-cross-sell__kit a, .cart-roof-rack-cross-sell a:not(.button) { color: #174d27; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .product-roof-rack-cross-sell__kit dd { flex: 0 0 auto; font-weight: 700; white-space: nowrap; }
 .product-roof-rack-cross-sell__service dt { display: grid; gap: 4px; }
 .product-roof-rack-cross-sell__service label { cursor: pointer; font-weight: 700; }
@@ -570,7 +570,33 @@ a.catalog-pagination__item:hover, a.catalog-pagination__item:focus-visible { bor
 .cart-roof-rack-cross-sell h2 { margin: 0 0 8px; color: #174d27; font-family: "Roboto Slab", serif; font-size: 20px; }
 .cart-roof-rack-cross-sell p { margin: 8px 0 0; color: #4e574f; line-height: 1.5; }
 .cart-roof-rack-cross-sell form { margin-top: 14px; }
-.cart-roof-rack-cross-sell .button { box-sizing: border-box; width: auto; max-width: 100%; min-width: 0; height: auto; padding: 10px 14px; line-height: 1.4; white-space: normal; text-align: center; }
+.cart-roof-rack-cross-sell .button {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding: 8px 14px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: normal;
+    text-align: center;
+}
+.cart-roof-rack-cross-sell__actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-top: 16px; }
+.cart-roof-rack-cross-sell__actions form { display: flex; min-width: 0; margin: 0; }
+.cart-roof-rack-cross-sell__actions .crossbar-preference .button { color: #174d27; border-color: #83aa8c; background: #fff; }
+.cart-roof-rack-cross-sell__actions .crossbar-preference .button:hover { border-color: #367347; background: #e6f4ea; }
+.cart-roof-rack-cross-sell .button:focus-visible { outline: 2px solid #174d27; outline-offset: 2px; }
+@media (max-width: 480px) {
+    .cart-roof-rack-cross-sell__actions > *,
+    .cart-roof-rack-cross-sell__actions .button { width: 100%; }
+}
 .cart-roof-rack-cross-sell__vehicle { color: #172019 !important; font-weight: 700; }
 .cart-roof-rack-cross-sell__total { color: #172019 !important; font-size: 18px; font-weight: 800; }
 .product-compatible-vehicles { margin-top: 16px; border: 1px solid #d8ded8; border-radius: 7px; background: #fff; }
