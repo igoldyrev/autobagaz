@@ -63,8 +63,9 @@ class CheckoutController extends Controller
         $checkoutSnapshot = Crypt::encryptString(json_encode(['token' => $checkoutToken, 'items' => $snapshot], JSON_THROW_ON_ERROR));
         $total = array_sum(array_map(fn (array $item) => $item['price'] * $item['quantity'], $snapshot));
         $installationService = collect($snapshot)->first(fn (array $item) => $item['product_id'] === null);
+        $canPayOnline = $total > 0 && YookassaPayments::enabled();
 
-        return view('checkout.create', compact('snapshot', 'installationService', 'checkoutToken', 'checkoutSnapshot', 'changes', 'total'));
+        return view('checkout.create', compact('snapshot', 'installationService', 'checkoutToken', 'checkoutSnapshot', 'changes', 'total', 'canPayOnline'));
     }
 
     public function store(CheckoutOrderRequest $request, CartService $cart, OrderNotifications $notifications): RedirectResponse

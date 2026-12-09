@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Compatibility\CompatibilityContext;
 use App\Compatibility\CompatibilityResult;
 use App\Models\Product;
 use App\Models\VehicleConfiguration;
@@ -70,7 +69,7 @@ class RoofRackRecommendationService
         }
 
         return $roofRacks->first(fn (Product $roofRack): bool => $this->compatibility
-            ->check($accessory, new CompatibilityContext($vehicle, $roofRack))
+            ->checkTechnicalPair($accessory, $roofRack, $vehicle)
             ->status === CompatibilityResult::COMPATIBLE);
     }
 }

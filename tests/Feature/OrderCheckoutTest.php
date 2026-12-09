@@ -105,6 +105,28 @@ class OrderCheckoutTest extends TestCase
         $this->assertEmpty(session('cart.items', []));
     }
 
+    public function test_checkout_explains_online_payment_and_delivery_cost(): void
+    {
+        config(['services.yookassa.shop_id' => '100500', 'services.yookassa.secret_key' => 'fixture-key']);
+        $this->post(route('cart.store', $this->product()))->assertRedirect(route('cart.index'));
+
+        $pickup = $this->get(route('checkout.create'))->assertOk()
+            ->assertSee('Указанную сумму можно оплатить онлайн сразу после оформления.')
+            ->assertSee('оплатите заказ в течение 15 минут после оформления.');
+        $this->assertMatchesRegularExpression('/data-delivery-info="delivery"\s+hidden/', $pickup->getContent());
+
+        $delivery = $this->withSession(['_old_input' => ['delivery_method' => 'delivery']])
+            ->get(route('checkout.create'))->assertOk()
+            ->assertSeeText('Доставка оплачивается отдельно. Менеджер свяжется с вами');
+        $this->assertMatchesRegularExpression('/data-delivery-info="delivery"\s*>/', $delivery->getContent());
+        $this->assertMatchesRegularExpression('/data-delivery-info="pickup"\s+hidden/', $delivery->getContent());
+
+        config(['services.yookassa.shop_id' => null]);
+        $this->get(route('checkout.create'))->assertOk()
+            ->assertDontSee('Указанную сумму можно оплатить онлайн')
+            ->assertSee('После оформления доступные товары резервируются на 15 минут без продления.');
+    }
+
     public function test_delivery_address_is_required_for_delivery(): void
     {
         $this->post(route('cart.store', $this->product()));

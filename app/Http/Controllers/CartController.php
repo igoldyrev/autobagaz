@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Compatibility\CompatibilityResult;
 use App\Http\Requests\CartItemRequest;
 use App\Models\Product;
 use App\Services\CartService;
+use App\Services\CompatibilityService;
 use App\Services\RecentlyViewedProductService;
 use App\Services\RoofRackRecommendationService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,21 +17,31 @@ use Illuminate\View\View;
 
 class CartController extends Controller
 {
-    public function index(Request $request, CartService $cart, RecentlyViewedProductService $recentlyViewed, RoofRackRecommendationService $roofRackRecommendations): View
+    public function index(Request $request, CartService $cart, RecentlyViewedProductService $recentlyViewed, RoofRackRecommendationService $roofRackRecommendations, CompatibilityService $compatibility): View
     {
         $items = $cart->contents();
-        $products = $items->pluck('product');
-        $products->each(fn (Product $product) => $product->load(['autoBox', 'bikeRack', 'skiRack', 'roofRack']));
+        $products = new Collection($items->pluck('product')->all());
+        $products->load(['productType', 'autoBox', 'bikeRack', 'skiRack', 'roofRack']);
         $roofRackAccessories = $products->filter(fn (Product $product): bool => $roofRackRecommendations->requiresRoofRack($product));
         $accessory = $roofRackAccessories->first();
         $ownsCrossbars = $roofRackRecommendations->ownsCrossbars();
-        $hasRoofRack = $products->contains(fn (Product $product): bool => $product->roofRack !== null);
+        $roofRacks = $products->filter(fn (Product $product): bool => $product->roofRack !== null);
+        $hasRoofRack = $roofRacks->isNotEmpty();
         $selectedVehicle = $request->attributes->get('vehicleConfiguration');
         $incompatibleRoofRackIds = $cart->incompatibleRoofRackIds($selectedVehicle);
         $recommendedRoofRack = $selectedVehicle && $accessory && ! $hasRoofRack && ! $ownsCrossbars
             ? $roofRackRecommendations->recommend($accessory, $selectedVehicle)
             : null;
         $installationService = $cart->selectedInstallationService();
+        $compatibleRacksByBox = [];
+        if ($selectedVehicle && ! $ownsCrossbars && $hasRoofRack && $incompatibleRoofRackIds === []) {
+            $roofRacks->load(['fitments.configurations' => fn ($query) => $query->whereKey($selectedVehicle->id)]);
+            foreach ($roofRackAccessories->filter(fn (Product $product): bool => $product->autoBox !== null) as $box) {
+                $compatibleRacksByBox[$box->id] = $roofRacks->first(
+                    fn (Product $rack): bool => $compatibility->checkTechnicalPair($box, $rack, $selectedVehicle)->status === CompatibilityResult::COMPATIBLE,
+                );
+            }
+        }
 
         return view('cart.index', [
             'items' => $items,
@@ -40,6 +53,7 @@ class CartController extends Controller
             'ownsCrossbars' => $ownsCrossbars,
             'recommendedRoofRack' => $recommendedRoofRack,
             'hasRackAndAccessory' => $accessory !== null && $hasRoofRack,
+            'compatibleRacksByBox' => $compatibleRacksByBox,
             'incompatibleRoofRackIds' => $incompatibleRoofRackIds,
             'pendingCompatibilityConfirmation' => $cart->pendingCompatibilityConfirmation($selectedVehicle, $incompatibleRoofRackIds),
         ]);
