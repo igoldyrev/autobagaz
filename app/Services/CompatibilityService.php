@@ -117,7 +117,7 @@ class CompatibilityService
         return new CompatibilityResult(CompatibilityResult::INCOMPATIBLE, ['Ни одна подходящая багажная система не удовлетворяет ограничениям аксессуара.', ...$incompatible]);
     }
 
-    private function checkTechnicalPair(Product $accessory, Product $base, VehicleConfiguration $vehicle): CompatibilityResult
+    public function checkTechnicalPair(Product $accessory, Product $base, VehicleConfiguration $vehicle): CompatibilityResult
     {
         $base->loadMissing(['roofRack', 'productType']);
         $accessory->loadMissing(['autoBox', 'productType']);

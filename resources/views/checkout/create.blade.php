@@ -21,13 +21,19 @@
                     <p role="alert">В заказе не осталось доступных товаров. <a href="{{ route('cart.index') }}">Вернуться в корзину</a></p>
                 @endif
                 <h2>Ваш заказ</h2>
-                <p class="order-note">После оформления доступные товары резервируются на 15 минут без продления. После подтверждения оплаты действующий резерв сохраняется до выдачи.</p>
                 @foreach ($snapshot as $item)
                     <p><span>{{ $item['name'] }} × {{ $item['quantity'] }} ({{ number_format($item['price'] / 100, 2, ',', ' ') }} ₽ за единицу)@if ($item['product_id'] !== null) — @include('checkout._availability', ['quantity' => $item['quantity'], 'stock' => $item['stock']])@endif</span><strong>{{ number_format($item['price'] * $item['quantity'] / 100, 2, ',', ' ') }} ₽</strong></p>
                 @endforeach
                 <p class="checkout-form__total"><span>{{ $changes ? 'Новая сумма товаров и услуг' : 'Товары и услуги' }}</span><strong>{{ number_format($total / 100, 2, ',', ' ') }} ₽</strong></p>
+                @if ($snapshot !== [])
+                    @if ($canPayOnline)
+                        <p class="order-note">Указанную сумму можно оплатить онлайн сразу после оформления. Чтобы сохранить резерв товаров в наличии до выдачи, оплатите заказ в течение 15 минут после оформления.</p>
+                    @else
+                        <p class="order-note">После оформления доступные товары резервируются на 15 минут без продления. После подтверждения оплаты действующий резерв сохраняется до выдачи.</p>
+                    @endif
+                @endif
                 <div aria-live="polite">
-                    <p class="order-note" data-delivery-info="delivery" @if (old('delivery_method', 'pickup') !== 'delivery') hidden @endif>Стоимость доставки пока не рассчитана и в указанную сумму не включена. Менеджер согласует её при подтверждении заказа.</p>
+                    <p class="order-note" data-delivery-info="delivery" @if (old('delivery_method', 'pickup') !== 'delivery') hidden @endif>Доставка оплачивается отдельно. Менеджер свяжется с вами и согласует её стоимость и сроки.</p>
                     <p class="order-note" data-delivery-info="pickup" @if (old('delivery_method', 'pickup') === 'delivery') hidden @endif>Самовывоз из магазина — без платы за доставку.</p>
                 </div>
             </div>

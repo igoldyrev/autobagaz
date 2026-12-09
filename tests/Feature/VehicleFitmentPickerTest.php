@@ -345,7 +345,32 @@ class VehicleFitmentPickerTest extends TestCase
             ->get(route('cart.index'))
             ->assertOk()
             ->assertSee('Багажник и аксессуар в корзине')
+            ->assertSeeText('Совместимость подтверждена: «'.$box->name.'» подходит к багажнику «'.$rack->name.'»')
             ->assertDontSee('Подобрать совместимый багажник');
+
+        $box->autoBox()->update(['clamp_width_max_mm' => 70]);
+        $this->get(route('cart.index'))->assertOk()
+            ->assertDontSeeText('Совместимость подтверждена')
+            ->assertSeeText('Перед покупкой сверьте требования к установке товара «'.$box->name.'»');
+
+        $this->delete(route('cart.destroy', $bikeRack))->assertRedirect(route('cart.index'));
+        $this->delete(route('cart.destroy', $rack))->assertRedirect(route('cart.index'));
+        $this->get(route('cart.index'))->assertOk()->assertDontSee('Добавить багажник');
+
+        $box->autoBox()->update(['clamp_width_max_mm' => null]);
+        $this->get(route('cart.index'))->assertOk()->assertDontSee('Добавить багажник');
+
+        $box->autoBox()->update(['clamp_width_max_mm' => 100]);
+        $this->get(route('cart.index'))->assertOk()->assertSee('Добавить багажник');
+        $this->post(route('cart.store', $rack))->assertRedirect(route('cart.index'));
+        $this->get(route('cart.index'))->assertOk()
+            ->assertSeeText('Совместимость подтверждена')
+            ->assertDontSeeText('Перед покупкой сверьте требования');
+
+        $this->post(route('cart.crossbars.update'), ['owns_crossbars' => 1])->assertRedirect(route('cart.index'));
+        $this->get(route('cart.index'))->assertOk()
+            ->assertSeeText('Установка на собственные поперечины')
+            ->assertDontSeeText('Совместимость подтверждена');
     }
 
     public function test_clear_query_removes_selected_vehicle_cookie(): void
@@ -362,6 +387,11 @@ class VehicleFitmentPickerTest extends TestCase
     public function test_product_page_displays_shared_purchase_information(): void
     {
         $product = $this->roofRack('Товар с условиями', 'product-with-information', 80, 25);
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertSeeText('Товары можно оплатить онлайн сразу после оформления заказа.')
+            ->assertDontSeeText('Способ оплаты согласуется при подтверждении заказа.');
+
         ProductPageInformation::query()->firstOrFail()->update([
             'delivery_content' => 'Черновик доставки для Перми',
             'payment_content' => 'Черновик оплаты',
@@ -488,7 +518,10 @@ class VehicleFitmentPickerTest extends TestCase
         $configuration = $this->configuration();
         $rack = $this->roofRack('Рекомендованные дуги', 'conditional-rack', 80, 25);
         $fitment = Fitment::query()->create(['code' => 'CROSSBARS', 'name' => 'Поперечины', 'is_active' => true]);
-        $fitment->configurations()->attach($configuration);
+        $fitment->configurations()->attach($configuration, [
+            'crossbar_spacing_min_mm' => 600,
+            'crossbar_spacing_max_mm' => 900,
+        ]);
         $fitment->products()->attach($rack, ['status' => 'active']);
         $box = $this->autoBox('Бокс с условием', 'conditional-box', 60, 100, 35, 500, 800);
         $this->withCookie(ResolveVehicleConfiguration::COOKIE_NAME, (string) $configuration->id);

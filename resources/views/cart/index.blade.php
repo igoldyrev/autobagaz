@@ -75,7 +75,13 @@
                 @if ($incompatibleRoofRackIds === [])
                     <section class="cart-roof-rack-cross-sell" aria-labelledby="cart-installation-kit-title">
                         <h2 id="cart-installation-kit-title">Багажник и аксессуар в корзине</h2>
-                        <p>Перед покупкой сверьте требования к установке товара «<a href="{{ route('products.show', $roofRackAccessory) }}">{{ $roofRackAccessory->name }}</a>» с параметрами поперечин.</p>
+                        @foreach ($roofRackAccessories as $accessory)
+                            @if ($rack = $compatibleRacksByBox[$accessory->id] ?? null)
+                                <p>Совместимость подтверждена: «<a href="{{ route('products.show', $accessory) }}">{{ $accessory->name }}</a>» подходит к багажнику «<a href="{{ route('products.show', $rack) }}">{{ $rack->name }}</a>» на выбранном автомобиле.</p>
+                            @else
+                                <p>Перед покупкой сверьте требования к установке товара «<a href="{{ route('products.show', $accessory) }}">{{ $accessory->name }}</a>» с параметрами поперечин.</p>
+                            @endif
+                        @endforeach
                     </section>
                 @endif
             @elseif ($recommendedRoofRack)
