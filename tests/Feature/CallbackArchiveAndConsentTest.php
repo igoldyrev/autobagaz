@@ -80,7 +80,7 @@ class CallbackArchiveAndConsentTest extends TestCase
         $this->get($url.'?archived=1&mine=1&status=new')->assertOk()
             ->assertViewHas('callbackRequests', fn ($list) => $list->total() === 1 && $list->first()->is($archived));
         $this->get(route('admin.dashboard'))->assertOk()->assertViewHas('attentionItems',
-            fn ($items) => collect($items)->firstWhere('label', 'новых заявок на обратный звонок')['count'] === 1);
+            fn ($items) => collect($items)->firstWhere('url', route('admin.callback-requests.index', ['status' => 'new']))['count'] === 1);
         $this->get(route('admin.callback-requests.show', $archived))->assertOk()
             ->assertSee('Контактные данные удалены')->assertDontSee($archived->phone)
             ->assertDontSee('name="status"', false);

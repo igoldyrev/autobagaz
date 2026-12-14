@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\VehicleConfiguration;
+use App\Services\AdminRequestCounts;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -22,6 +23,44 @@ class DashboardController extends Controller
         $canManageOrders = $user->hasPermission(User::PERMISSION_ORDERS);
 
         $attentionItems = [];
+        $newRequests = $canManageOrders ? AdminRequestCounts::get() : null;
+        $metrics = [];
+        $orderStatistics = [];
+        $recentOrders = [];
+
+        if ($canManageOrders) {
+            $totals = Order::query()->unarchived()
+                ->selectRaw('status, count(*) as quantity, sum(total) as amount')
+                ->groupBy('status')->get()->keyBy('status');
+
+            $orderStatistics = collect(Order::statusLabels())->map(fn (string $label, string $status) => [
+                'label' => $label,
+                'total' => (int) ($totals[$status]->quantity ?? 0),
+                'amount' => (float) ($totals[$status]->amount ?? 0),
+                'url' => route('admin.orders.index', ['status' => $status]),
+            ])->values();
+
+            $recentOrders = Order::query()->unarchived()->with('acceptedTermsVersion')
+                ->latest('created_at')->latest('id')->limit(5)
+                ->get(['id', 'number', 'status', 'delivery_method', 'total', 'created_at']);
+
+            $metrics = [
+                ['icon' => 'orders', 'label' => 'Новые заказы', 'count' => $newRequests->orders,
+                    'url' => route('admin.orders.index', ['status' => Order::STATUS_NEW])],
+                ['priority' => false, 'icon' => 'box', 'label' => 'Заказы в работе', 'count' => (int) ($totals[Order::STATUS_IN_PROGRESS]->quantity ?? 0),
+                    'url' => route('admin.orders.index', ['status' => Order::STATUS_IN_PROGRESS])],
+                ['icon' => 'phone', 'label' => 'Перезвонить', 'count' => $newRequests->callbacks,
+                    'url' => route('admin.callback-requests.index', ['status' => CallbackRequest::STATUS_NEW])],
+                ['icon' => 'calendar', 'label' => 'Новые заявки на прокат', 'count' => $newRequests->rentals,
+                    'url' => route('admin.rental-requests.index', ['status' => 'new'])],
+            ];
+
+            foreach ($metrics as $metric) {
+                if ($metric['count'] > 0 && ($metric['priority'] ?? true)) {
+                    $attentionItems[] = $metric + ['priority' => true];
+                }
+            }
+        }
 
         if ($canManageProducts) {
             $productsWithoutImages = Product::query()->doesntHave('images')->count();
@@ -35,7 +74,7 @@ class DashboardController extends Controller
             if ($productsWithoutImages > 0) {
                 $attentionItems[] = [
                     'count' => $productsWithoutImages,
-                    'label' => 'товаров без фотографий',
+                    'label' => 'Товары без фотографий',
                     'url' => route('admin.products.index'),
                 ];
             }
@@ -43,7 +82,7 @@ class DashboardController extends Controller
             if ($inactiveProducts > 0) {
                 $attentionItems[] = [
                     'count' => $inactiveProducts,
-                    'label' => 'товаров скрыты с сайта',
+                    'label' => 'Скрытые товары',
                     'url' => route('admin.products.index'),
                 ];
             }
@@ -51,7 +90,7 @@ class DashboardController extends Controller
             if ($roofRacksWithoutFitments > 0) {
                 $attentionItems[] = [
                     'count' => $roofRacksWithoutFitments,
-                    'label' => 'опубликованных автобагажников без применяемости',
+                    'label' => 'Опубликованные багажники без применяемости',
                     'url' => route('admin.products.roof-racks.index', ['quality' => 'without_fitments']),
                 ];
             }
@@ -63,28 +102,8 @@ class DashboardController extends Controller
             if ($configurationsWithoutFitments > 0) {
                 $attentionItems[] = [
                     'count' => $configurationsWithoutFitments,
-                    'label' => 'конфигураций без совместимости',
+                    'label' => 'Конфигурации без совместимости',
                     'url' => route('admin.vehicles.configurations.quality'),
-                ];
-            }
-        }
-
-        if ($canManageOrders) {
-            $newOrders = Order::query()->unarchived()->where('status', Order::STATUS_NEW)->count();
-            $newCallbackRequests = CallbackRequest::query()->whereNull('archived_at')->where('status', CallbackRequest::STATUS_NEW)->count();
-            if ($newOrders > 0) {
-                $attentionItems[] = [
-                    'count' => $newOrders,
-                    'label' => 'новых заказов ждут обработки',
-                    'url' => route('admin.orders.index', ['status' => Order::STATUS_NEW]),
-                ];
-            }
-
-            if ($newCallbackRequests > 0) {
-                $attentionItems[] = [
-                    'count' => $newCallbackRequests,
-                    'label' => 'новых заявок на обратный звонок',
-                    'url' => route('admin.callback-requests.index', ['status' => CallbackRequest::STATUS_NEW]),
                 ];
             }
         }
@@ -96,14 +115,17 @@ class DashboardController extends Controller
                 $this->productStatistic('bikeRack', 'Велокрепления', 'admin.products.bike-racks.index'),
                 $this->productStatistic('skiRack', 'Лыжные крепления', 'admin.products.ski-racks.index'),
             ] : [],
-            'orderStatistics' => $canManageOrders ? collect(Order::statusLabels())
-                ->map(fn (string $label, string $status) => $this->orderStatistic($status, $label))
-                ->values() : [],
+            'newRequests' => $newRequests,
+            'orderStatistics' => $orderStatistics,
+            'metrics' => $metrics,
+            'recentOrders' => $recentOrders,
             'attentionItems' => $attentionItems,
             'canManageProducts' => $canManageProducts,
             'canManageVehicles' => $canManageVehicles,
             'canManageOrders' => $canManageOrders,
-            'recentActivities' => AdminActivityLog::query()->latest('created_at')->latest('id')->limit(5)->get(),
+            'recentActivities' => $user->isSuperAdmin()
+                ? AdminActivityLog::query()->latest('created_at')->latest('id')->limit(5)->get()
+                : null,
         ]);
     }
 
@@ -117,19 +139,6 @@ class DashboardController extends Controller
             'total' => (clone $query)->count(),
             'active' => (clone $query)->where('is_active', true)->count(),
             'url' => route($routeName),
-        ];
-    }
-
-    /** @return array{label: string, total: int, amount: float, url: string} */
-    private function orderStatistic(string $status, string $label): array
-    {
-        $query = Order::query()->unarchived()->where('status', $status);
-
-        return [
-            'label' => $label,
-            'total' => (clone $query)->count(),
-            'amount' => (float) (clone $query)->sum('total'),
-            'url' => route('admin.orders.index', ['status' => $status]),
         ];
     }
 }

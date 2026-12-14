@@ -29,6 +29,15 @@ class AdminOrderTermsTest extends TestCase
         $this->assertSame(1, substr_count($response->getContent(), '<table'));
     }
 
+    public function test_summary_distinguishes_goods_from_total_when_delivery_cost_is_unknown(): void
+    {
+        $order = $this->order();
+        $order->update(['delivery_method' => 'delivery']);
+
+        $this->actingAs($this->manager())->get(route('admin.orders.show', $order))->assertOk()
+            ->assertSeeInOrder(['Без доставки', '200,30 ₽', 'Доставка ещё не рассчитана', 'Резерв не создавался']);
+    }
+
     public function test_proposal_saves_an_independent_snapshot_and_calculates_money_without_changing_the_request(): void
     {
         $order = $this->order();
@@ -225,6 +234,8 @@ class AdminOrderTermsTest extends TestCase
         $this->assertSame($before, $accepted->fresh()->getAttributes());
         $this->assertNull($order->termsVersions()->first()->accepted_at);
         $this->get($order->customerUrl())->assertSeeText('Согласованные условия № 1');
+        $this->get(route('admin.orders.show', $order))->assertOk()
+            ->assertSeeInOrder(['Итого', '220,35 ₽', 'Оплата', 'Резерв', 'Клиент']);
     }
 
     public function test_original_policy_is_rendered_from_the_saved_snapshot_and_legacy_orders_are_marked(): void

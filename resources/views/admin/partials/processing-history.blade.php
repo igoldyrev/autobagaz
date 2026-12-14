@@ -1,5 +1,10 @@
 <section class="admin-card processing-history">
-    <h2>История изменений</h2>
+    @if ($collapsible ?? false)
+        <details @if (request()->has($history->getPageName())) open @endif>
+            <summary>История изменений</summary>
+    @else
+        <h2>История изменений</h2>
+    @endif
     <p class="admin-content__lead">Журнал хранится 180 дней.</p>
     <ul>
         @forelse ($history as $entry)
@@ -9,4 +14,7 @@
         @endforelse
     </ul>
     @include('admin.partials.pagination', ['paginator' => $history])
+    @if ($collapsible ?? false)
+        </details>
+    @endif
 </section>

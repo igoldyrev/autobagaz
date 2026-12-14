@@ -1,44 +1,84 @@
-<nav class="admin-section-nav" aria-label="Разделы панели управления">
-    <a href="{{ route('admin.dashboard') }}" @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif>Главная</a>
-
-    @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_PRODUCTS) || auth()->user()->hasPermission(App\Models\User::PERMISSION_CATEGORIES))
-        <details class="admin-section-nav__group">
-            <summary @class(['is-current' => request()->routeIs('admin.stock.*', 'admin.products.*', 'admin.catalog-categories.*')])>Каталог<span aria-hidden="true">⌄</span></summary>
-            <div class="admin-section-nav__dropdown">
-                @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_PRODUCTS))
-                    <a href="{{ route('admin.stock.index') }}" @if (request()->routeIs('admin.stock.*')) aria-current="page" @endif>Остатки</a>
-                    <a href="{{ route('admin.products.index') }}" @if (request()->routeIs('admin.products.*')) aria-current="page" @endif>Товары</a>
-                @endif
-                @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_CATEGORIES))
-                    <a href="{{ route('admin.catalog-categories.index') }}" @if (request()->routeIs('admin.catalog-categories.*')) aria-current="page" @endif>Разделы и категории</a>
-                @endif
-            </div>
-        </details>
-    @endif
+<nav id="admin-navigation" class="admin-section-nav" aria-label="Разделы панели управления">
+    <div class="admin-section-nav__top">
+        <a class="admin-header__brand" href="{{ route('admin.dashboard') }}" aria-label="Автобагаж">
+            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+                <rect width="32" height="32" rx="9" fill="#df4b1f"/>
+                <path d="M5 24 14 7h4l9 17h-5l-6-12-6 12zm9-2 2-4 2 4z" fill="#fff"/>
+            </svg>
+            <span>Автобагаж</span>
+        </a>
+        <button type="button" class="admin-icon-button admin-nav-close" aria-label="Закрыть меню">
+            @include('admin.partials.icon', ['icon' => 'close'])
+        </button>
+    </div>
+    <a href="{{ route('admin.dashboard') }}" @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif title="Главная">
+        @include('admin.partials.icon', ['icon' => 'home'])
+        <span>Главная</span>
+    </a>
 
     @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_ORDERS))
-        <details class="admin-section-nav__group">
-            <summary @class(['is-current' => request()->routeIs('admin.orders.*', 'admin.rental-requests.*', 'admin.callback-requests.*')])>Продажи<span aria-hidden="true">⌄</span></summary>
-            <div class="admin-section-nav__dropdown">
-                <a href="{{ route('admin.orders.index') }}" @if (request()->routeIs('admin.orders.*')) aria-current="page" @endif>Заказы</a>
-                <a href="{{ route('admin.rental-requests.index') }}" @if (request()->routeIs('admin.rental-requests.*')) aria-current="page" @endif>Заявки на прокат</a>
-                <a href="{{ route('admin.callback-requests.index') }}" @if (request()->routeIs('admin.callback-requests.*')) aria-current="page" @endif>Обратные звонки</a>
-            </div>
-        </details>
+        <div class="admin-section-nav__heading">Продажи</div>
+        <a href="{{ route('admin.orders.index') }}" @if (request()->routeIs('admin.orders.*')) aria-current="page" @endif title="Заказы">
+            @include('admin.partials.icon', ['icon' => 'orders'])
+            <span>Заказы</span>
+            @if ($newRequests->orders > 0)
+                <strong class="admin-nav-count" aria-label="Заказы, новых {{ $newRequests->orders }}">{{ $newRequests->orders }}</strong>
+            @endif
+        </a>
+        <a href="{{ route('admin.rental-requests.index') }}" @if (request()->routeIs('admin.rental-requests.*')) aria-current="page" @endif title="Заявки на прокат">
+            @include('admin.partials.icon', ['icon' => 'calendar'])
+            <span>Заявки на прокат</span>
+            @if ($newRequests->rentals > 0)
+                <strong class="admin-nav-count" aria-label="Заявки на прокат, новых {{ $newRequests->rentals }}">{{ $newRequests->rentals }}</strong>
+            @endif
+        </a>
+        <a href="{{ route('admin.callback-requests.index') }}" @if (request()->routeIs('admin.callback-requests.*')) aria-current="page" @endif title="Обратные звонки">
+            @include('admin.partials.icon', ['icon' => 'phone'])
+            <span>Обратные звонки</span>
+            @if ($newRequests->callbacks > 0)
+                <strong class="admin-nav-count" aria-label="Обратные звонки, новых {{ $newRequests->callbacks }}">{{ $newRequests->callbacks }}</strong>
+            @endif
+        </a>
+    @endif
+
+    @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_PRODUCTS) || auth()->user()->hasPermission(App\Models\User::PERMISSION_CATEGORIES))
+        <div class="admin-section-nav__heading">Каталог</div>
+        @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_PRODUCTS))
+            <a href="{{ route('admin.stock.index') }}" @if (request()->routeIs('admin.stock.*')) aria-current="page" @endif title="Остатки">
+                @include('admin.partials.icon', ['icon' => 'stock'])
+                <span>Остатки</span>
+            </a>
+            <a href="{{ route('admin.products.index') }}" @if (request()->routeIs('admin.products.*')) aria-current="page" @endif title="Товары">
+                @include('admin.partials.icon', ['icon' => 'box'])
+                <span>Товары</span>
+            </a>
+        @endif
+        @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_CATEGORIES))
+            <a href="{{ route('admin.catalog-categories.index') }}" @if (request()->routeIs('admin.catalog-categories.*')) aria-current="page" @endif title="Разделы и категории">
+                @include('admin.partials.icon', ['icon' => 'grid'])
+                <span>Разделы и категории</span>
+            </a>
+        @endif
     @endif
 
     @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_VEHICLES))
-        <details class="admin-section-nav__group">
-            <summary @class(['is-current' => request()->routeIs('admin.vehicles.*', 'admin.fitments.*', 'admin.compatibility.*', 'admin.compatibility-overrides.*')])>Автомобили<span aria-hidden="true">⌄</span></summary>
-            <div class="admin-section-nav__dropdown">
-                <a href="{{ route('admin.vehicles.vehicle-makes.index') }}" @if (request()->routeIs('admin.vehicles.*')) aria-current="page" @endif>Автомобили</a>
-                <a href="{{ route('admin.fitments.index') }}" @if (request()->routeIs('admin.fitments.*', 'admin.compatibility.*', 'admin.compatibility-overrides.*')) aria-current="page" @endif>Совместимость</a>
-            </div>
-        </details>
+        <div class="admin-section-nav__heading">Применяемость</div>
+        <a href="{{ route('admin.vehicles.vehicle-makes.index') }}" @if (request()->routeIs('admin.vehicles.*')) aria-current="page" @endif title="Автомобили">
+            @include('admin.partials.icon', ['icon' => 'car'])
+            <span>Автомобили</span>
+        </a>
+        <a href="{{ route('admin.fitments.index') }}" @if (request()->routeIs('admin.fitments.*', 'admin.compatibility.*', 'admin.compatibility-overrides.*')) aria-current="page" @endif title="Совместимость">
+            @include('admin.partials.icon', ['icon' => 'link'])
+            <span>Совместимость</span>
+        </a>
     @endif
 
     @if (auth()->user()->isSuperAdmin())
-        <a href="{{ route('admin.users.index') }}" @if (request()->routeIs('admin.users.*')) aria-current="page" @endif>Пользователи</a>
+        <div class="admin-section-nav__heading">Система</div>
+        <a href="{{ route('admin.users.index') }}" @if (request()->routeIs('admin.users.*', 'admin.activity.*')) aria-current="page" @endif title="Пользователи">
+            @include('admin.partials.icon', ['icon' => 'users'])
+            <span>Пользователи</span>
+        </a>
     @endif
 </nav>
 

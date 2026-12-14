@@ -40,6 +40,9 @@ class AdminProductTest extends TestCase
             ->get(route('admin.products.index'))
             ->assertOk()
             ->assertSee('Типы товаров')
+            ->assertSee('Подбор по автомобилю')
+            ->assertSee('Универсальная совместимость')
+            ->assertDontSeeText('vehicle_fitment')
             ->assertSee('Автобагажники')
             ->assertSee('Автомобильные боксы')
             ->assertSee(route('admin.products.roof-racks.index'));

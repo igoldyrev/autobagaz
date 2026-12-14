@@ -50,6 +50,9 @@
         }
     } elseif (str_starts_with($routeName, 'admin.fitments.')) {
         $items[] = ['label' => 'Совместимость', 'url' => route('admin.fitments.index')];
+    } elseif ($routeName === 'admin.compatibility.quality') {
+        $items[] = ['label' => 'Совместимость', 'url' => route('admin.fitments.index')];
+        $items[] = ['label' => 'Качество применяемости', 'url' => null];
     } elseif ($routeName === 'admin.compatibility.preview') {
         $items[] = ['label' => 'Совместимость', 'url' => route('admin.fitments.index')];
         $items[] = ['label' => 'Проверка совместимости', 'url' => null];
@@ -60,6 +63,8 @@
         $items[] = ['label' => 'Пользователи', 'url' => route('admin.users.index')];
     } elseif (str_starts_with($routeName, 'admin.orders.')) {
         $items[] = ['label' => 'Заказы', 'url' => route('admin.orders.index')];
+    } elseif (str_starts_with($routeName, 'admin.callback-requests.')) {
+        $items[] = ['label' => 'Обратные звонки', 'url' => route('admin.callback-requests.index')];
     } elseif (str_starts_with($routeName, 'admin.rental-requests.')) {
         $items[] = ['label' => 'Заявки на прокат', 'url' => route('admin.rental-requests.index')];
     } elseif ($routeName === 'admin.activity.index') {

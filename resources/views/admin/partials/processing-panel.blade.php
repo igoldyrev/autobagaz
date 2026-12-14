@@ -1,6 +1,8 @@
 <section class="admin-card processing-panel" aria-label="Обработка">
     <div class="processing-summary">
-        <span class="status processing-status processing-status--{{ $record->status }}">{{ $record->statusLabel() }}</span>
+        @unless ($record instanceof \App\Models\Order)
+            <span class="status processing-status processing-status--{{ $record->status }}">{{ $record->statusLabel() }}</span>
+        @endunless
         <span>Ответственный: <strong>{{ $record->assignee?->name ?? 'Не назначен' }}</strong></span>
     </div>
     <div class="processing-response">

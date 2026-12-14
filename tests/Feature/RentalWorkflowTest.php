@@ -50,6 +50,18 @@ class RentalWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_dashboard_links_to_new_non_archived_rentals(): void
+    {
+        $this->rental(['status' => 'new']);
+        $this->rental(['status' => 'new', 'archived_at' => now()]);
+        $this->rental(['status' => 'confirmed']);
+        $url = route('admin.rental-requests.index', ['status' => 'new']);
+
+        $this->actingAs($this->manager())->get(route('admin.dashboard'))->assertOk()
+            ->assertSee($url, false)
+            ->assertViewHas('attentionItems', fn ($items) => collect($items)->firstWhere('url', $url)['count'] === 1);
+    }
+
     public function test_public_form_creates_only_one_request_with_price_snapshot_and_consent(): void
     {
         $manager = $this->manager();
