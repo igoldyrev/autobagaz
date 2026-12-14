@@ -1,10 +1,7 @@
 <nav id="admin-navigation" class="admin-section-nav" aria-label="Разделы панели управления">
     <div class="admin-section-nav__top">
         <a class="admin-header__brand" href="{{ route('admin.dashboard') }}" aria-label="Автобагаж">
-            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-                <rect width="32" height="32" rx="9" fill="#df4b1f"/>
-                <path d="M5 24 14 7h4l9 17h-5l-6-12-6 12zm9-2 2-4 2 4z" fill="#fff"/>
-            </svg>
+            <img src="{{ asset('images/autobagaz-mark.png') }}" width="32" height="32" alt="">
             <span>Автобагаж</span>
         </a>
         <button type="button" class="admin-icon-button admin-nav-close" aria-label="Закрыть меню">
