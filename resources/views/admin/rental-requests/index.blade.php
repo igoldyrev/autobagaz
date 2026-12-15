@@ -33,7 +33,7 @@
                     <a class="admin-table__row-link" href="{{ route('admin.rental-requests.show', $rental) }}" aria-label="Открыть заявку на прокат №{{ $rental->id }}: {{ $rental->name }}"></a><strong>№{{ $rental->id }}</strong><br>
                     @if ($archived)В архиве с @endif{{ ($rental->archived_at ?? $rental->created_at)->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}
                 </td>
-                <td data-label="Клиент">{{ $rental->name }}<br><a href="tel:{{ $rental->phone }}">{{ $rental->phone }}</a></td>
+                <td data-label="Клиент">{{ $rental->name }}<br><a href="tel:{{ $rental->phone }}">{{ App\Support\CustomerPhone::display($rental->phone) }}</a>@include('admin.partials.customer-link', ['record' => $rental, 'compact' => true])</td>
                 <td data-label="Период">{{ $rental->starts_on->format('d.m.Y') }} — {{ $rental->ends_on->format('d.m.Y') }}</td>
                 <td data-label="Статус"><span class="status processing-status processing-status--{{ $rental->status }}">{{ $rental->statusLabel() }}</span>@if($rental->isOverdue())<p>Просрочен возврат</p>@endif @include('admin.partials.response-status', ['responseRecord' => $rental, 'compact' => true])</td>
                 <td data-label="Залог">{{ $rental->depositLabel() }}</td><td data-label="Ответственный">{{ $rental->assignee?->name ?? 'Не назначен' }}</td>

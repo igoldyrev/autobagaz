@@ -36,7 +36,8 @@
             <div class="admin-card order-details order-overview">
                 <div class="order-overview__meta">
                 <div>
-                <h2>Клиент</h2><p>{{ $order->customer_name }} · <a href="tel:{{ $order->phone }}">{{ $order->phone }}</a> · <a href="mailto:{{ $order->email }}">{{ $order->email }}</a></p>
+                <h2>Клиент</h2><p>{{ $order->customer_name }} · <a href="tel:{{ $order->phone }}">{{ App\Support\CustomerPhone::display($order->phone) }}</a> · <a href="mailto:{{ $order->email }}">{{ $order->email }}</a></p>
+                @include('admin.partials.customer-link', ['record' => $order, 'compact' => false])
                 </div>
                 <div>
                 <h3>Автомобиль</h3>

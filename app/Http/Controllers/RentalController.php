@@ -6,9 +6,11 @@ use App\Http\Requests\RentalRequestStoreRequest;
 use App\Models\RentalRequest;
 use App\Models\RentalService;
 use App\Services\OrderWorkflow;
+use App\Support\CustomerPhone;
 use App\Support\PersonalDataConsent;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -50,15 +52,17 @@ class RentalController extends Controller
         if ($total > 999999999999) {
             throw ValidationException::withMessages(['quantity' => 'Расчётная стоимость слишком велика. Уточните количество или срок проката.']);
         }
-        $record = RentalRequest::query()->firstOrCreate(['submission_token' => $data['submission_token']], [
-            ...$request->safe()->only(['name', 'phone', 'vehicle', 'comment', 'starts_on', 'ends_on', 'quantity']),
+        $details = $request->safe()->only(['name', 'phone', 'vehicle', 'comment', 'starts_on', 'ends_on', 'quantity']);
+        $details['phone'] = CustomerPhone::normalize($details['phone']);
+        $record = DB::transaction(fn () => RentalRequest::query()->firstOrCreate(['submission_token' => $data['submission_token']], [
+            ...$details,
             ...PersonalDataConsent::attributes(),
             'assignee_id' => app(OrderWorkflow::class)->defaultAssigneeId(),
             'equipment' => $service->groups[$data['group']],
             'daily_price' => $price,
             'rental_total' => number_format($total / 100, 2, '.', ''),
-            'original_request' => [...$request->safe()->only(['name', 'phone', 'vehicle', 'comment', 'starts_on', 'ends_on', 'quantity']), 'equipment' => $service->groups[$data['group']], 'daily_price' => $price, 'days' => $days],
-        ]);
+            'original_request' => [...$details, 'equipment' => $service->groups[$data['group']], 'daily_price' => $price, 'days' => $days],
+        ]), 3);
 
         return redirect()->to(route('rental').'#rental-success')->with('rental_success', 'Заявка на прокат №'.$record->id.' принята. Менеджер свяжется с вами для подтверждения оборудования, сроков и залога.');
     }

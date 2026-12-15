@@ -9,21 +9,30 @@ use App\Services\OrderWorkflow;
 use App\Support\PersonalDataConsent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CallbackRequestController extends Controller
 {
     public function store(CallbackRequestStoreRequest $request, OrderNotifications $notifications): RedirectResponse
     {
         $callbackRequest = DB::transaction(function () use ($request, $notifications) {
-            $callbackRequest = CallbackRequest::query()->create([
-                ...$request->safe()->except(['website', 'personal_data_consent', 'consent_version']),
+            $callbackRequest = CallbackRequest::query()->firstOrCreate([
+                'callback_token' => $request->validated('callback_token') ?? (string) Str::uuid(),
+            ], [
+                ...$request->safe()->only(['name', 'phone']),
                 ...PersonalDataConsent::attributes(),
                 'assignee_id' => app(OrderWorkflow::class)->defaultAssigneeId(),
             ]);
-            $notifications->recordCallback($callbackRequest);
+            if ($callbackRequest->wasRecentlyCreated) {
+                $notifications->recordCallback($callbackRequest);
+            }
 
             return $callbackRequest;
-        });
+        }, 3);
+
+        if (! $callbackRequest->wasRecentlyCreated) {
+            return back()->with('callback_success', 'Заявка уже принята. Мы перезвоним вам в ближайшее время.');
+        }
 
         $notifications->dispatchPending(callbackId: $callbackRequest->id);
 

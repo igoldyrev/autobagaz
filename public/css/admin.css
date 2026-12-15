@@ -777,3 +777,29 @@ a.product-section-card:hover { border-color: #df4b1f; box-shadow: 0 14px 34px rg
     .processing-filters--wide-search .processing-filters__search, .processing-filters--wide-search [form="archive-selected-records"] { grid-column: 1 / -1; }
     .processing-filters--wide-search .field select { min-width: 0; width: 100%; }
 }
+
+.customer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
+.customer-section, .customer-section li { scroll-margin-top: 90px; }
+.customer-section li:target { padding: 16px; background: #fff4ee; border-radius: 9px; }
+.customer-section .customer-links:first-child { margin-top: 0; justify-content: space-between; }
+.customer-section ul { margin-bottom: 0; }
+.customer-section li:last-child { padding-bottom: 0; border-bottom: 0; }
+.customer-section .customer-overdue { background: #fee7e7; color: #a22222; }
+.customer-editor { margin-top: 14px; }
+.customer-editor summary { cursor: pointer; width: fit-content; }
+.customer-editor form { display: grid; gap: 14px; margin-top: 14px; }
+.customer-editor button { justify-self: start; }
+.customer-editor .field { min-width: 0; }
+
+.customer-analytics .dashboard-metric { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.customer-analytics .dashboard-metric strong { font-size: clamp(20px, 2vw, 30px); line-height: 1.15; }
+.customer-analytics .dashboard-panel { min-width: 0; }
+.analytics-section { margin-top: 26px; scroll-margin-top: 90px; }
+.analytics-section summary { cursor: pointer; }
+.analytics-rate { margin: 20px 0; color: #b9380e; font-size: 34px; font-weight: 750; }
+.analytics-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.analytics-bar { display: grid; grid-template-columns: min(10em, 45%) 1fr auto; align-items: center; gap: 12px; padding: 6px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.analytics-bar:hover { background: #fff4ee; }
+.analytics-bar meter { width: 100%; min-width: 0; height: 18px; }
+.analytics-bar meter::-webkit-meter-optimum-value { background: #df4b1f; }
+.analytics-bar meter::-moz-meter-bar { background: #df4b1f; }

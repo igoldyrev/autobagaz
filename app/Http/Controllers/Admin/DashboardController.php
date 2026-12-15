@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AdminActivityLog;
 use App\Models\CallbackRequest;
+use App\Models\CustomerReminder;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -54,6 +55,14 @@ class DashboardController extends Controller
                 ['icon' => 'calendar', 'label' => 'Новые заявки на прокат', 'count' => $newRequests->rentals,
                     'url' => route('admin.rental-requests.index', ['status' => 'new'])],
             ];
+
+            $due = CustomerReminder::query()->open()->throughToday()->where('assignee_id', $user->id)->count();
+            if ($due) {
+                $attentionItems[] = [
+                    'label' => 'Мои напоминания на сегодня и просроченные', 'count' => $due,
+                    'url' => route('admin.customers.reminders.index', ['filter' => 'due']), 'priority' => true,
+                ];
+            }
 
             foreach ($metrics as $metric) {
                 if ($metric['count'] > 0 && ($metric['priority'] ?? true)) {

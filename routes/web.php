@@ -11,6 +11,9 @@ use App\Http\Controllers\Admin\CatalogCategoryController as AdminCatalogCategory
 use App\Http\Controllers\Admin\CompatibilityOverrideController;
 use App\Http\Controllers\Admin\CompatibilityPreviewController;
 use App\Http\Controllers\Admin\CompatibilityQualityController;
+use App\Http\Controllers\Admin\CustomerAnalyticsController;
+use App\Http\Controllers\Admin\CustomerController;
+use App\Http\Controllers\Admin\CustomerReminderController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FitmentController;
 use App\Http\Controllers\Admin\InstallationServiceController;
@@ -170,6 +173,20 @@ Route::middleware(['auth', 'auth.session', 'admin', 'admin.presence', 'admin.act
             Route::delete($section.'/{record}/archive', [ArchiveController::class, 'destroy'])->whereNumber('record')->defaults('section', $section)->name($section.'.archive.destroy');
         }
 
+        Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::get('customers/analytics', CustomerAnalyticsController::class)->name('customers.analytics');
+        Route::get('customers/reminders', [CustomerReminderController::class, 'index'])->name('customers.reminders.index');
+        Route::get('customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+        Route::prefix('customers/{customer}')->name('customers.')->scopeBindings()->group(function () {
+            Route::post('vehicles', [CustomerController::class, 'storeVehicle'])->name('vehicles.store');
+            Route::put('vehicles/{vehicle}', [CustomerController::class, 'updateVehicle'])->name('vehicles.update');
+            Route::delete('vehicles/{vehicle}', [CustomerController::class, 'destroyVehicle'])->name('vehicles.destroy');
+            Route::post('notes', [CustomerController::class, 'storeNote'])->name('notes.store');
+            Route::put('notes/{note}', [CustomerController::class, 'updateNote'])->name('notes.update');
+            Route::delete('notes/{note}', [CustomerController::class, 'destroyNote'])->name('notes.destroy');
+            Route::post('reminders', [CustomerReminderController::class, 'store'])->name('reminders.store');
+            Route::put('reminders/{reminder}', [CustomerReminderController::class, 'update'])->name('reminders.update');
+        });
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order}/settlements', [AdminOrderController::class, 'settle'])->name('orders.settle');

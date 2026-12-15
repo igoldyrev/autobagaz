@@ -61,6 +61,15 @@
         $items[] = ['label' => 'Исключения совместимости', 'url' => route('admin.compatibility-overrides.index')];
     } elseif (str_starts_with($routeName, 'admin.users.')) {
         $items[] = ['label' => 'Пользователи', 'url' => route('admin.users.index')];
+    } elseif (str_starts_with($routeName, 'admin.customers.')) {
+        $items[] = ['label' => 'Клиенты', 'url' => route('admin.customers.index')];
+        if ($routeName === 'admin.customers.analytics') {
+            $items[] = ['label' => 'Аналитика', 'url' => null];
+        } elseif ($routeName === 'admin.customers.reminders.index') {
+            $items[] = ['label' => 'Напоминания', 'url' => null];
+        } elseif ($routeName === 'admin.customers.show') {
+            $items[] = ['label' => 'Карточка клиента', 'url' => null];
+        }
     } elseif (str_starts_with($routeName, 'admin.orders.')) {
         $items[] = ['label' => 'Заказы', 'url' => route('admin.orders.index')];
     } elseif (str_starts_with($routeName, 'admin.callback-requests.')) {

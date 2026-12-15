@@ -14,7 +14,8 @@
         @include('admin.rental-requests._help')
         @include('admin.rental-requests._processing-panel')
         <section class="admin-card order-details">
-            <h2>Клиент</h2><p>{{ $rental->name }} · <a href="tel:{{ $rental->phone }}">{{ $rental->phone }}</a></p>
+            <h2>Клиент</h2><p>{{ $rental->name }} · <a href="tel:{{ $rental->phone }}">{{ App\Support\CustomerPhone::display($rental->phone) }}</a></p>
+            @include('admin.partials.customer-link', ['record' => $rental, 'compact' => false])
             <p>Автомобиль: {{ $rental->vehicle ?: 'Не указан' }}</p>
             @if($rental->comment)<h3>Комментарий покупателя</h3><p>{{ $rental->comment }}</p>@endif
             <h2>Условия проката</h2>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\CustomerPhone;
 use App\Support\PersonalDataConsent;
 use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -34,7 +35,7 @@ class CheckoutOrderRequest extends FormRequest
                 }
             }],
             'customer_name' => ['required', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'max:32', 'regex:/^[0-9+()\\s-]{7,32}$/'],
+            'phone' => ['bail', 'required', 'string', 'max:32', new CustomerPhone],
             'email' => ['required', 'email:rfc', 'max:255'],
             'delivery_method' => ['required', Rule::in(['pickup', 'delivery'])],
             'delivery_address' => ['nullable', 'string', 'max:500', 'required_if:delivery_method,delivery'],
@@ -57,7 +58,6 @@ class CheckoutOrderRequest extends FormRequest
             'personal_data_consent.accepted' => 'Подтвердите согласие на обработку персональных данных.',
             'consent_version.required' => 'Обновите страницу и подтвердите актуальную версию согласия.',
             'consent_version.in' => 'Текст согласия обновился. Обновите страницу и подтвердите новую версию.',
-            'phone.regex' => 'Введите номер телефона в корректном формате.',
         ];
     }
 }

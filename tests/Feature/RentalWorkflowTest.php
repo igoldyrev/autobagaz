@@ -72,6 +72,8 @@ class RentalWorkflowTest extends TestCase
         $this->post('/prokat', $payload)->assertRedirect('/prokat#rental-success')->assertSessionHasNoErrors()->assertSessionHas('rental_success');
         $this->assertDatabaseCount('rental_requests', 1);
         $r = RentalRequest::query()->firstOrFail();
+        $this->assertSame('+79001234567', $r->customer->phone);
+        $this->assertSame($r->phone, $r->original_request['phone']);
         $this->assertSame('780.00', $r->rental_total);
         $this->assertSame('130.00', $r->daily_price);
         $this->assertSame('0.00', $r->rental_paid);

@@ -15,6 +15,10 @@
 
     @if (auth()->user()->hasPermission(App\Models\User::PERMISSION_ORDERS))
         <div class="admin-section-nav__heading">Продажи</div>
+        <a href="{{ route('admin.customers.index') }}" @if (request()->routeIs('admin.customers.*')) aria-current="page" @endif title="Клиенты">
+            @include('admin.partials.icon', ['icon' => 'users'])
+            <span>Клиенты</span>
+        </a>
         <a href="{{ route('admin.orders.index') }}" @if (request()->routeIs('admin.orders.*')) aria-current="page" @endif title="Заказы">
             @include('admin.partials.icon', ['icon' => 'orders'])
             <span>Заказы</span>

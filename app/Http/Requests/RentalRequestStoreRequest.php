@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\CustomerPhone;
 use App\Support\PersonalDataConsent;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,7 +19,7 @@ class RentalRequestStoreRequest extends FormRequest
         return [
             'submission_token' => ['required', 'uuid'],
             'name' => ['required', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'max:32', 'regex:/^[0-9+()\\s-]{7,32}$/'],
+            'phone' => ['bail', 'required', 'string', 'max:32', new CustomerPhone],
             'group' => ['required', 'integer', 'between:0,1'],
             'quantity' => ['required', 'integer', 'between:1,100'],
             'starts_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now(config('app.display_timezone'))->toDateString()],

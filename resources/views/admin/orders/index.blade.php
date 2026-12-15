@@ -48,7 +48,7 @@
                             <small>@include('admin.partials.response-status', ['responseRecord' => $order, 'compact' => true])</small>
                         </td>
                         <td data-label="Ответственный">{{ $order->assignee?->name ?? 'Не назначен' }}</td>
-                        <td data-label="Клиент"><strong>{{ $order->customer_name }}</strong><br><a href="tel:{{ $order->phone }}">{{ $order->phone }}</a><br><a href="mailto:{{ $order->email }}">{{ $order->email }}</a></td>
+                        <td data-label="Клиент"><strong>{{ $order->customer_name }}</strong><br><a href="tel:{{ $order->phone }}">{{ App\Support\CustomerPhone::display($order->phone) }}</a><br><a href="mailto:{{ $order->email }}">{{ $order->email }}</a>@include('admin.partials.customer-link', ['record' => $order, 'compact' => true])</td>
                         <td data-label="Автомобиль">{{ $order->vehicle_snapshot['label'] ?? 'Не указан' }}</td>
                         <td data-label="Получение">{{ $order->effectiveDeliveryMethodLabel() }}</td>
                         <td data-label="Сумма"><strong>{{ number_format((float) $order->total, 0, ',', ' ') }} ₽</strong></td>

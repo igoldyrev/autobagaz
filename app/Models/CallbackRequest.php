@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCustomer;
 use App\Models\Concerns\HasProcessingWorkflow;
 use App\Models\Concerns\HasResponseTracking;
 use App\Models\Concerns\SearchesRequestContacts;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CallbackRequest extends Model
 {
-    use HasProcessingWorkflow, HasResponseTracking, SearchesRequestContacts;
+    use BelongsToCustomer, HasProcessingWorkflow, HasResponseTracking, SearchesRequestContacts;
 
     public const STATUS_NEW = 'new';
 
@@ -19,7 +20,9 @@ class CallbackRequest extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
-    protected $fillable = ['consent_accepted_at', 'consent_version', 'consent_text', 'assignee_id', 'name', 'phone', 'status'];
+    protected $hidden = ['callback_token'];
+
+    protected $fillable = ['callback_token', 'consent_accepted_at', 'consent_version', 'consent_text', 'assignee_id', 'name', 'phone', 'status'];
 
     protected function casts(): array
     {

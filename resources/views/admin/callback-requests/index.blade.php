@@ -45,7 +45,7 @@
                         </td>
                         <td data-label="Статус"><span class="status processing-status processing-status--{{ $callbackRequest->status }}">{{ $callbackRequest->statusLabel() }}</span><small>@include('admin.partials.response-status', ['responseRecord' => $callbackRequest, 'compact' => true])</small></td>
                         <td data-label="Ответственный">{{ $callbackRequest->assignee?->name ?? 'Не назначен' }}</td>
-                        <td data-label="Клиент"><strong>{{ $callbackRequest->name }}</strong>@if ($callbackRequest->phone)<br><a href="tel:{{ $callbackRequest->phone }}">{{ $callbackRequest->phone }}</a>@endif</td>
+                        <td data-label="Клиент"><strong>{{ $callbackRequest->name }}</strong>@if ($callbackRequest->phone)<br><a href="tel:{{ $callbackRequest->phone }}">{{ App\Support\CustomerPhone::display($callbackRequest->phone) }}</a>@endif @include('admin.partials.customer-link', ['record' => $callbackRequest, 'compact' => true])</td>
                     </tr>
                 @empty
                     <tr><td colspan="4" class="empty-state">{{ request()->hasAny(['search', 'response', 'status', 'mine', 'assignee_id']) ? 'По выбранным условиям заявки не найдены.' : ($archived ? 'Архив пока пуст.' : 'Заявок пока нет.') }}</td></tr>

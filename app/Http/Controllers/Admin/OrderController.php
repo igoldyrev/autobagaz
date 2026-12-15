@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\OrderStatusRequest;
 use App\Http\Requests\Admin\OrderTermsRequest;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\CustomerHistory;
 use App\Services\OrderReservations;
 use App\Services\OrderTerms;
 use App\Services\OrderWorkflow;
@@ -58,7 +59,12 @@ class OrderController extends Controller
             ->paginate(30)
             ->withQueryString();
 
-        return view('admin.orders.index', ['orders' => $orders, 'archived' => $archived, 'managers' => app(OrderWorkflow::class)->managers()]);
+        return view('admin.orders.index', [
+            'orders' => $orders,
+            'previous' => app(CustomerHistory::class)->previous($orders->getCollection()),
+            'archived' => $archived,
+            'managers' => app(OrderWorkflow::class)->managers(),
+        ]);
     }
 
     public function show(Request $request, Order $order, YookassaSettlements $settlements): View
@@ -86,6 +92,7 @@ class OrderController extends Controller
         }
 
         return view('admin.orders.show', [
+            'previous' => app(CustomerHistory::class)->previous(collect([$order])),
             'receiptError' => $receiptError,
             'settlements' => $payment?->settlements ?? collect(),
             'receiptLines' => $receiptLines,
