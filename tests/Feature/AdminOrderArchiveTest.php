@@ -50,6 +50,26 @@ class AdminOrderArchiveTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_dashboard_lists_five_latest_non_archived_orders_and_respects_permissions(): void
+    {
+        foreach (range(1, 6) as $index) {
+            $this->order('AB-LATEST-'.$index, $index === 6 ? Order::STATUS_IN_PROGRESS : Order::STATUS_NEW);
+        }
+        $this->order('AB-ARCHIVED')->forceFill(['archived_at' => now()])->save();
+
+        $this->actingAs($this->manager())->get(route('admin.dashboard'))->assertOk()
+            ->assertSeeInOrder(['AB-LATEST-6', 'AB-LATEST-5', 'AB-LATEST-4', 'AB-LATEST-3', 'AB-LATEST-2'])
+            ->assertDontSee('AB-LATEST-1')->assertDontSee('AB-ARCHIVED')
+            ->assertViewHas('metrics', fn ($metrics) => array_column($metrics, 'count') === [5, 1, 0, 0])
+            ->assertSee(route('admin.orders.index', ['mine' => 1]), false)
+            ->assertDontSee('Последние изменения')->assertDontSee('Статистика по товарам');
+
+        $editor = User::factory()->create(['is_admin' => true, 'role' => User::ROLE_CONTENT_MANAGER, 'permissions' => [User::PERMISSION_PRODUCTS]]);
+        $this->actingAs($editor)->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Статистика по товарам')->assertDontSee('Последние заказы')
+            ->assertDontSee('AB-LATEST-6')->assertDontSee('Мои заказы')->assertDontSee('Перезвонить');
+    }
+
     public function test_bulk_preview_and_submission_report_each_blocked_order(): void
     {
         Http::fake();

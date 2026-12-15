@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCustomer;
 use App\Models\Concerns\HasProcessingWorkflow;
 use App\Models\Concerns\HasResponseTracking;
 use App\Services\OrderReservations;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
-    use HasProcessingWorkflow, HasResponseTracking;
+    use BelongsToCustomer, HasProcessingWorkflow, HasResponseTracking;
 
     public const STATUS_NEW = 'new';
 

@@ -4,12 +4,14 @@
             <h2>Оплата и резерв</h2>
         @endunless
         @if ($order->reservation_started_at)
+        @unless ($hideSummary ?? false)
         <div class="order-reservation__summary">
             @unless ($customerView ?? false)
                 <p><span class="order-reservation__label">Оплата</span> <strong class="order-reservation__payment">{{ $order->paymentLabel() }}</strong></p>
             @endunless
             <p><span class="order-reservation__label">Резерв</span> <strong class="order-reservation__state">{{ $order->reservationLabel() }}</strong></p>
         </div>
+        @endunless
         @if ($order->payment_status === 'unpaid')
             <p class="order-reservation__deadline">Срок неоплаченного резерва: до <time datetime="{{ $order->reservation_expires_at->toIso8601String() }}">{{ $order->reservation_expires_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i:s') }}</time>.</p>
         @endif

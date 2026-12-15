@@ -22,7 +22,8 @@
             <section class="admin-card order-details">
                 <h2>Клиент</h2>
                 <p>{{ $callbackRequest->name }}</p>
-                @if ($callbackRequest->phone)<p><a class="text-link" href="tel:{{ $callbackRequest->phone }}">{{ $callbackRequest->phone }}</a></p>@endif
+                @if ($callbackRequest->phone)<p><a class="text-link" href="tel:{{ $callbackRequest->phone }}">{{ App\Support\CustomerPhone::display($callbackRequest->phone) }}</a></p>@endif
+                @include('admin.partials.customer-link', ['record' => $callbackRequest, 'compact' => false])
             </section>
             @unless ($callbackRequest->anonymized_at)
                 @include('admin.partials.personal-data-consent', ['record' => $callbackRequest])

@@ -89,6 +89,7 @@ class OrderCheckoutTest extends TestCase
         ])->assertRedirect();
 
         $order = Order::query()->firstOrFail();
+        $this->assertSame('+79001234567', $order->customer->phone);
         $this->assertSame('AB-000001', $order->number);
         $this->assertSame(OrderCheckoutTerms::snapshot(), $order->checkout_terms);
         $this->assertNotNull($order->consent_accepted_at);
@@ -967,7 +968,7 @@ class OrderCheckoutTest extends TestCase
 
         $callbackRequest = CallbackRequest::query()->sole();
         $this->assertSame('Иван Петров', $callbackRequest->name);
-        $this->assertSame('+7 900 123-45-67', $callbackRequest->phone);
+        $this->assertSame('+79001234567', $callbackRequest->phone);
         $this->assertSame(CallbackRequest::STATUS_NEW, $callbackRequest->status);
         Mail::assertSent(CallbackRequested::class, fn (CallbackRequested $mail) => $mail->callbackRequest->is($callbackRequest));
     }

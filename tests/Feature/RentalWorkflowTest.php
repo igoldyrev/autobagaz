@@ -50,6 +50,18 @@ class RentalWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_dashboard_links_to_new_non_archived_rentals(): void
+    {
+        $this->rental(['status' => 'new']);
+        $this->rental(['status' => 'new', 'archived_at' => now()]);
+        $this->rental(['status' => 'confirmed']);
+        $url = route('admin.rental-requests.index', ['status' => 'new']);
+
+        $this->actingAs($this->manager())->get(route('admin.dashboard'))->assertOk()
+            ->assertSee($url, false)
+            ->assertViewHas('attentionItems', fn ($items) => collect($items)->firstWhere('url', $url)['count'] === 1);
+    }
+
     public function test_public_form_creates_only_one_request_with_price_snapshot_and_consent(): void
     {
         $manager = $this->manager();
@@ -60,6 +72,8 @@ class RentalWorkflowTest extends TestCase
         $this->post('/prokat', $payload)->assertRedirect('/prokat#rental-success')->assertSessionHasNoErrors()->assertSessionHas('rental_success');
         $this->assertDatabaseCount('rental_requests', 1);
         $r = RentalRequest::query()->firstOrFail();
+        $this->assertSame('+79001234567', $r->customer->phone);
+        $this->assertSame($r->phone, $r->original_request['phone']);
         $this->assertSame('780.00', $r->rental_total);
         $this->assertSame('130.00', $r->daily_price);
         $this->assertSame('0.00', $r->rental_paid);

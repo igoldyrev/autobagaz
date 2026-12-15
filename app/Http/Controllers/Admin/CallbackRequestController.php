@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CallbackRequestStatusRequest;
 use App\Models\CallbackRequest;
+use App\Services\CustomerHistory;
 use App\Services\OrderWorkflow;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,12 +33,22 @@ class CallbackRequestController extends Controller
             ->paginate(30)
             ->withQueryString();
 
-        return view('admin.callback-requests.index', ['callbackRequests' => $callbackRequests, 'archived' => $archived, 'managers' => app(OrderWorkflow::class)->managers()]);
+        return view('admin.callback-requests.index', [
+            'callbackRequests' => $callbackRequests,
+            'previous' => app(CustomerHistory::class)->previous($callbackRequests->getCollection()),
+            'archived' => $archived,
+            'managers' => app(OrderWorkflow::class)->managers(),
+        ]);
     }
 
     public function show(CallbackRequest $callbackRequest): View
     {
-        return view('admin.callback-requests.show', ['callbackRequest' => $callbackRequest->load('assignee'), 'managers' => app(OrderWorkflow::class)->managers(), 'history' => app(OrderWorkflow::class)->history($callbackRequest)]);
+        return view('admin.callback-requests.show', [
+            'previous' => app(CustomerHistory::class)->previous(collect([$callbackRequest])),
+            'callbackRequest' => $callbackRequest->load('assignee'),
+            'managers' => app(OrderWorkflow::class)->managers(),
+            'history' => app(OrderWorkflow::class)->history($callbackRequest),
+        ]);
     }
 
     public function update(CallbackRequestStatusRequest $request, CallbackRequest $callbackRequest): RedirectResponse

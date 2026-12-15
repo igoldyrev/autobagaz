@@ -27,7 +27,7 @@
                 'wideSearch' => true,
                 'showArchiveAction' => $showArchiveAction,
             ])
-            <div class="table-wrap processing-table-wrap"><table class="admin-table processing-table processing-table--orders">
+            <div class="table-wrap processing-table-wrap order-table-wrap"><table class="admin-table processing-table processing-table--orders">
                 <colgroup><col class="processing-table__number"><col class="processing-table__date"><col class="processing-table__status"><col class="processing-table__assignee"><col class="processing-table__customer"><col class="processing-table__vehicle"><col class="processing-table__delivery"><col class="processing-table__amount"></colgroup>
                 <thead><tr><th>Номер</th><th>{{ $archived ? 'В архиве с' : 'Дата' }}</th><th>Статус</th><th>Ответственный</th><th>Клиент</th><th>Автомобиль</th><th>Получение</th><th>Сумма</th></tr></thead>
                 <tbody>
@@ -41,14 +41,14 @@
                         </td>
                         @php($date = ($archived ? $order->archived_at : $order->created_at)->timezone(config('app.display_timezone')))
                         <td data-label="{{ $archived ? 'В архиве с' : 'Дата' }}"><time datetime="{{ $date->toIso8601String() }}">{{ $date->format('d.m.Y') }}<small>{{ $date->format('H:i') }}</small></time></td>
-                        <td data-label="Статус">
+                        <td data-label="Статус" data-payment-status="{{ $order->payment_status }}">
                             <span class="status processing-status processing-status--{{ $order->status }}">{{ $order->statusLabel() }}</span>
                             <small>{{ $order->paymentLabel() }}</small>
                             <small>{{ $order->reservationLabel() }}</small>
                             <small>@include('admin.partials.response-status', ['responseRecord' => $order, 'compact' => true])</small>
                         </td>
                         <td data-label="Ответственный">{{ $order->assignee?->name ?? 'Не назначен' }}</td>
-                        <td data-label="Клиент"><strong>{{ $order->customer_name }}</strong><br><a href="tel:{{ $order->phone }}">{{ $order->phone }}</a><br><a href="mailto:{{ $order->email }}">{{ $order->email }}</a></td>
+                        <td data-label="Клиент"><strong>{{ $order->customer_name }}</strong><br><a href="tel:{{ $order->phone }}">{{ App\Support\CustomerPhone::display($order->phone) }}</a><br><a href="mailto:{{ $order->email }}">{{ $order->email }}</a>@include('admin.partials.customer-link', ['record' => $order, 'compact' => true])</td>
                         <td data-label="Автомобиль">{{ $order->vehicle_snapshot['label'] ?? 'Не указан' }}</td>
                         <td data-label="Получение">{{ $order->effectiveDeliveryMethodLabel() }}</td>
                         <td data-label="Сумма"><strong>{{ number_format((float) $order->total, 0, ',', ' ') }} ₽</strong></td>

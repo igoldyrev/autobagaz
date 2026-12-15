@@ -1,5 +1,5 @@
-<section class="admin-card order-payment-history" aria-labelledby="order-payment-history-heading">
-    <h2 id="order-payment-history-heading">История платежей</h2>
+<details class="admin-card order-payment-history" @if ($paymentAttempts->contains('status', 'review')) open @endif>
+    <summary>История платежей</summary>
     @if ($paymentEvents->isEmpty() && $paymentAttempts->isEmpty())
         <p>Платёжных записей пока нет.</p>
     @endif
@@ -41,4 +41,4 @@
             @endforeach
         </ul>
     @endif
-</section>
+</details>

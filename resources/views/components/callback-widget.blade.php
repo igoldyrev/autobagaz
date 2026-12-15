@@ -12,6 +12,7 @@
 
     <form method="POST" action="{{ route('callback.store') }}" class="callback-widget__form ym-hide-content">
         @csrf
+        <input type="hidden" name="callback_token" value="{{ Illuminate\Support\Str::uuid() }}">
         <div class="callback-widget__field">
             <label for="callback-name">Ваше имя</label>
             <input id="callback-name" name="name" type="text" value="{{ old('name') }}" autocomplete="name" maxlength="120" required>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCustomer;
 use App\Models\Concerns\HasResponseTracking;
 use App\Models\Concerns\SearchesRequestContacts;
 use Illuminate\Database\Eloquent\Builder;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RentalRequest extends Model
 {
-    use HasResponseTracking, SearchesRequestContacts;
+    use BelongsToCustomer, HasResponseTracking, SearchesRequestContacts;
 
     public const STATUS_COMPLETED = 'completed';
 

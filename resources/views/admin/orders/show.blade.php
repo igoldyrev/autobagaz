@@ -6,18 +6,38 @@
     <div class="admin-shell"><div>@include('admin.partials.header')</div>
         <main class="admin-content admin-order-page">
             @include('admin.partials.flash')
-            <div class="page-heading"><div><p class="eyebrow">Заказ</p><h1>{{ $order->number }}</h1></div></div>
+            <div class="order-title">
+                <h1>Заказ {{ $order->number }}</h1>
+                <span class="status processing-status processing-status--{{ $order->status }}">{{ $order->statusLabel() }}</span>
+            </div>
             <div class="order-page-meta">
                 <p class="admin-content__lead">{{ $order->created_at->timezone(config('app.display_timezone'))->format('d.m.Y H:i') }}</p>
                 @include('admin.partials.archive-actions', ['section' => 'admin.orders', 'record' => $order])
                 <a class="button button--secondary button--inline" href="{{ route($order->archived_at ? 'admin.orders.archive' : 'admin.orders.index') }}">{{ $order->archived_at ? '← К архиву' : '← К списку заказов' }}</a>
             </div>
+            @php($deliveryPending = $order->effectiveDeliveryMethod() === 'delivery' && $acceptedTerms?->delivery_cost === null)
+            <dl class="order-summary">
+                <div>
+                    <dt>{{ $deliveryPending ? 'Без доставки' : 'Итого' }}</dt>
+                    <dd>{{ number_format((float) ($acceptedTerms?->total ?? $acceptedTerms?->goods_total ?? $order->total), 2, ',', ' ') }} ₽</dd>
+                    @if ($deliveryPending)<small>Доставка ещё не рассчитана</small>@endif
+                </div>
+                <div>
+                    <dt>Оплата</dt>
+                    <dd><span class="status processing-status--{{ $order->payment_status }}">{{ $order->paymentLabel() }}</span></dd>
+                </div>
+                <div>
+                    <dt>Резерв</dt>
+                    <dd>{{ $order->reservationLabel() }}</dd>
+                </div>
+            </dl>
             @include('admin.orders._help')
             @include('admin.partials.processing-panel', ['record' => $order, 'updateUrl' => route('admin.orders.update', $order)])
             <div class="admin-card order-details order-overview">
                 <div class="order-overview__meta">
                 <div>
-                <h2>Клиент</h2><p>{{ $order->customer_name }} · <a href="tel:{{ $order->phone }}">{{ $order->phone }}</a> · <a href="mailto:{{ $order->email }}">{{ $order->email }}</a></p>
+                <h2>Клиент</h2><p>{{ $order->customer_name }} · <a href="tel:{{ $order->phone }}">{{ App\Support\CustomerPhone::display($order->phone) }}</a> · <a href="mailto:{{ $order->email }}">{{ $order->email }}</a></p>
+                @include('admin.partials.customer-link', ['record' => $order, 'compact' => false])
                 </div>
                 <div>
                 <h3>Автомобиль</h3>
@@ -43,7 +63,7 @@
                 </div>
                 </div>
                 @if($order->comment)<h3>Комментарий покупателя</h3><p>{{ $order->comment }}</p>@endif
-                @include('orders._reservation', ['unifiedItems' => true, 'hideHeading' => true, 'adminView' => true])
+                @include('orders._reservation', ['unifiedItems' => true, 'hideHeading' => true, 'hideSummary' => true, 'adminView' => true])
                 @if ($order->reservation_started_at && $order->payment_status === 'paid' && ! $order->isClosed() && $order->status !== \App\Models\Order::STATUS_SHIPPED && ! $order->canCollect())
                     <form method="POST" action="{{ route('admin.orders.reserve', $order) }}">
                         @csrf
@@ -74,7 +94,7 @@
             </div>
             @include('admin.orders._payment-history')
             @include('admin.orders._terms')
-            @include('admin.partials.processing-history')
+            @include('admin.partials.processing-history', ['collapsible' => true])
         </main>
     </div>
 @endsection
