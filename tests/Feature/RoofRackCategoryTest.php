@@ -230,6 +230,8 @@ class RoofRackCategoryTest extends TestCase
             $sedanConfiguration->slug,
         ]))
             ->assertOk()
+            ->assertSee('<title>Багажники на крышу Lada (ВАЗ) Vesta ', false)
+            ->assertDontSee('Vesta Vesta')
             ->assertSee($sedanConfiguration->display_name)
             ->assertSee('Кузов')
             ->assertSee('Годы выпуска')

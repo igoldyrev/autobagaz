@@ -208,7 +208,7 @@
     </section>
 
     <section id="roof-rack-seo-panel" class="product-editor__panel" role="tabpanel" aria-labelledby="roof-rack-seo-tab" hidden>
-        <div class="product-editor__panel-heading"><h2>SEO</h2><p>Если поля SEO оставить пустыми, используются название и описание товара.</p></div>
+        <div class="product-editor__panel-heading"><h2>SEO</h2><p>Оба поля SEO необязательны. По умолчанию заголовок берётся из названия товара, а описание составляется из названия и характеристик. Если характеристик нет, используется начало описания товара. Чтобы заменить только заголовок или только описание, заполните нужное поле.</p></div>
         <div class="form-grid">
             <div class="field field--wide"><label for="slug">Адрес страницы</label><input id="slug" name="slug" type="text" value="{{ old('slug', $product->slug ?? '') }}" placeholder="Заполнится автоматически"><p class="field__hint">Часть ссылки на карточку товара.</p>@error('slug') <p class="field__error">{{ $message }}</p> @enderror</div>
             <div class="field field--wide"><label for="meta_title">SEO-заголовок</label><input id="meta_title" name="meta_title" type="text" maxlength="255" value="{{ old('meta_title', $product->meta_title ?? '') }}">@error('meta_title') <p class="field__error">{{ $message }}</p> @enderror</div>

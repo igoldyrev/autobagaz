@@ -1,14 +1,15 @@
 @php
-    $generationTitle = $currentGeneration->display_name === $currentGeneration->year_label
-        ? $currentGeneration->display_name
-        : trim($currentGeneration->display_name.' '.$currentGeneration->year_label);
-    $pageTitle = "Багажники для {$currentCategory->name} {$currentModel->name} {$currentConfiguration->display_name}";
+    $generationTitle = $currentGeneration->catalog_label;
+    $vehicle = app(\App\Support\Seo::class)->vehicleName($currentCategory->name, $currentModel->name, $currentConfiguration->display_name);
+    $pageTitle = "Багажники на крышу {$vehicle}";
 @endphp
 
 @extends('layouts.catalog')
 
 @section('title', $pageTitle)
-@section('meta_description', $pageTitle)
+@section('meta_description', $unfilteredProductCount > 0
+    ? rtrim($pageTitle, '.').'. Цены и характеристики багажников, наличие в Перми.'
+    : rtrim($pageTitle, '.').'. Уточните возможность подбора в магазине «Автобагаж» в Перми.')
 
 @section('content')
     <x-breadcrumbs :items="[

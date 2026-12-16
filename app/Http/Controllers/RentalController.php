@@ -64,6 +64,10 @@ class RentalController extends Controller
             'original_request' => [...$details, 'equipment' => $service->groups[$data['group']], 'daily_price' => $price, 'days' => $days],
         ]), 3);
 
+        if ($record->wasRecentlyCreated) {
+            $request->session()->flash('metrika_goal', 'rental_request_sent');
+        }
+
         return redirect()->to(route('rental').'#rental-success')->with('rental_success', 'Заявка на прокат №'.$record->id.' принята. Менеджер свяжется с вами для подтверждения оборудования, сроков и залога.');
     }
 }

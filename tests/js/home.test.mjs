@@ -48,9 +48,15 @@ function callbackDialog() {
         '[data-callback-close]': close,
     })[selector] ?? null;
     document.querySelectorAll = (selector) => selector === '[data-callback-open]' ? [trigger] : [];
-    vm.runInNewContext(script, { document, window: { matchMedia: () => ({ addEventListener() {} }) } });
+    const goals = [];
+    const window = {
+        matchMedia: () => ({ addEventListener() {} }),
+        autobagazAnalytics: { reachGoal: (goal) => goals.push(goal) },
+    };
+    vm.runInNewContext(script, { document, window });
     return {
-        document, modal, trigger, name, close, submit,
+        document, modal, trigger, name, close, submit, goals,
+        link(href) { listeners.click({ target: { closest: () => ({ getAttribute: () => href }) } }); },
         key(key, shiftKey = false) {
             let prevented = false;
             listeners.keydown({ key, shiftKey, preventDefault() { prevented = true; } });
@@ -73,6 +79,17 @@ test('callback dialog keeps keyboard focus inside and Escape restores its opener
     assert.equal(page.modal.attributes['aria-hidden'], 'true');
     assert.equal(page.document.activeElement, page.trigger);
     assert.equal(page.key('Tab'), false);
+});
+
+test('only contact links and the installation trigger send their respective goals', () => {
+    const page = callbackDialog();
+    page.link('/contacts');
+    page.link('tel:+70000000000');
+    page.link('mailto:store@example.test');
+    page.trigger.click();
+    page.trigger.dataset.metrikaGoal = 'installation_booking_opened';
+    page.trigger.click();
+    assert.deepEqual(page.goals, ['contact_phone', 'contact_email', 'installation_booking_opened']);
 });
 
 function brandPicker(mobile = false) {

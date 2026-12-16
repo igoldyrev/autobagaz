@@ -1,11 +1,14 @@
 @php
-    $pageTitle = "Багажники для {$currentCategory->name} {$currentModel->name}";
+    $vehicle = app(\App\Support\Seo::class)->vehicleName($currentCategory->name, $currentModel->name);
+    $pageTitle = "Багажники для {$vehicle}";
 @endphp
 
 @extends('layouts.catalog')
 
 @section('title', $currentModel->meta_title ?: $pageTitle)
-@section('meta_description', $currentModel->meta_description ?: $pageTitle)
+@section('meta_description', $currentModel->meta_description ?: ($unfilteredProductCount > 0
+    ? rtrim($pageTitle, '.').'. Подбор по году выпуска и типу крыши, цены и наличие в Перми.'
+    : rtrim($pageTitle, '.').'. Уточните возможность подбора в магазине «Автобагаж» в Перми.'))
 
 @section('content')
     <x-breadcrumbs :items="[
@@ -37,7 +40,7 @@
                                 loading="lazy"
                             >
                         @endif
-                        <span class="catalog-category__name">{{ $generation->display_name }}@if($generation->display_name !== $generation->year_label) · {{ $generation->year_label }}@endif</span>
+                        <span class="catalog-category__name">{{ $generation->catalog_label }}</span>
                         <span>{{ $generation->configurations_count }} вариантов</span>
                     </a>
                 @endforeach

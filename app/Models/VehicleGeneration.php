@@ -47,6 +47,16 @@ class VehicleGeneration extends Model
         return $this->year_from ? $this->year_from.'–н.в.' : ($this->year_to ? 'до '.$this->year_to : 'годы не указаны');
     }
 
+    public function getCatalogLabelAttribute(): string
+    {
+        $name = trim($this->display_name);
+        if (! ($this->year_from || $this->year_to) || preg_match('/\b(?:19|20)\d{2}\b/u', $name)) {
+            return $name;
+        }
+
+        return trim($name.' '.$this->year_label);
+    }
+
     public function getDisplayNameAttribute(): string
     {
         return str_starts_with($this->name, 'Предварительное поколение:')
