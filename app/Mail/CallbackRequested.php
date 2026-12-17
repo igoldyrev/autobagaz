@@ -14,9 +14,18 @@ class CallbackRequested extends Mailable implements ShouldQueue
 
     public function __construct(public CallbackRequest $callbackRequest) {}
 
+    public function heading(): string
+    {
+        return match ($this->callbackRequest->request_type) {
+            'vehicle_selection' => 'Новая заявка на индивидуальный подбор',
+            'installation' => 'Новая заявка на установку',
+            default => 'Новая заявка на обратный звонок',
+        };
+    }
+
     public function build(): self
     {
-        return $this->subject('Новая заявка на обратный звонок')
-            ->view('emails.callback-requests.created');
+        return $this->subject($this->heading())
+            ->view('emails.callback-requests.created', ['heading' => $this->heading()]);
     }
 }

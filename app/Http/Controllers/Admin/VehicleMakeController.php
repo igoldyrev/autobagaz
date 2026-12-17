@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\VehicleMakeRequest;
 use App\Models\CatalogCategory;
 use App\Models\VehicleMake;
+use App\Services\VehicleCatalogQuality;
 use App\Services\VehicleImageService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -18,8 +19,9 @@ class VehicleMakeController extends Controller
 {
     public function __construct(private VehicleImageService $images) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, VehicleCatalogQuality $quality): View
     {
+        $catalog = $quality->directory('make', $request->string('status')->value(), $request->string('reason')->value());
         $vehicleMakes = VehicleMake::query()
             ->with(['catalogCategories' => fn ($query) => $query->orderBy('name')])
             ->withCount('models')
@@ -30,10 +32,11 @@ class VehicleMakeController extends Controller
                 });
             })
             ->orderBy('name')
+            ->when($request->anyFilled(['status', 'reason']), fn ($query) => $query->whereIntegerInRaw('id', $catalog->keys()))
             ->paginate(30)
             ->withQueryString();
 
-        return view('admin.vehicles.vehicle-makes.index', compact('vehicleMakes'));
+        return view('admin.vehicles.vehicle-makes.index', compact('catalog', 'vehicleMakes'));
     }
 
     public function create(): View

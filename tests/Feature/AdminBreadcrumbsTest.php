@@ -79,7 +79,7 @@ class AdminBreadcrumbsTest extends TestCase
             ->forceFill(['archived_at' => now()])->save();
 
         $this->actingAs($this->superAdmin())->get(route('admin.profile.show'))
-            ->assertOk()->assertSee('Обратные звонки, новых 1');
+            ->assertOk()->assertSee('Консультации, новых 1');
 
         $request->update(['status' => CallbackRequest::STATUS_IN_PROGRESS]);
         $this->get(route('admin.profile.show'))->assertOk()->assertDontSee('admin-nav-count');

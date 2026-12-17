@@ -53,6 +53,11 @@
     @if ($unfilteredProductCount > 0)
         @include('catalog.products._filters', ['horizontal' => true])
         @include('catalog.products._filtered_results')
+    @elseif (request()->attributes->get('emptyRoofRackBranch'))
+        @include('catalog.vehicle-fitment._consultation', [
+            'source' => 'catalog', 'make' => $currentCategory, 'model' => $currentModel,
+            'generation' => $currentGeneration, 'configuration' => $currentConfiguration ?? null,
+        ])
     @else
         <div class="records-placeholder records-placeholder--list body-type-products-empty">
             <p>Для этого поколения товары пока не добавлены</p>

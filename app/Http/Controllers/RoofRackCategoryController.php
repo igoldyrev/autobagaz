@@ -26,7 +26,7 @@ class RoofRackCategoryController extends Controller
             ->where('kind', 'special')
             ->get();
         $vehicleMakes = $rootCategory->vehicleMakes()
-            ->active()
+            ->visibleInRoofRackCatalog()
             ->get()
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE);
 
@@ -65,7 +65,7 @@ class RoofRackCategoryController extends Controller
             ->first();
 
         if ($currentCategory) {
-            $models = $currentCategory->models()->active()->get();
+            $models = $currentCategory->models()->visibleInRoofRackCatalog()->get();
             $popularModels = $this->popularModels($currentCategory, $models);
             $productQuery = Product::query()
                 ->active()
@@ -73,9 +73,13 @@ class RoofRackCategoryController extends Controller
                 ->whereHas('fitments', fn (Builder $fitments) => $fitments
                     ->active()
                     ->where('fitment_product.status', 'active')
-                    ->whereHas('configurations.generation.vehicleModel', fn (Builder $models) => $models
+                    ->whereHas('configurations', fn (Builder $configurations) => $configurations
                         ->active()
-                        ->where('vehicle_make_id', $currentCategory->id)));
+                        ->whereHas('generation', fn (Builder $generations) => $generations
+                            ->active()
+                            ->whereHas('vehicleModel', fn (Builder $models) => $models
+                                ->active()
+                                ->where('vehicle_make_id', $currentCategory->id)))));
             $isVehicleMake = true;
         } else {
             $currentCategory = $rootCategory->children()
@@ -92,6 +96,8 @@ class RoofRackCategoryController extends Controller
         }
 
         [$products, $filterOptions, $filters, $unfilteredProductCount] = $this->filteredProducts($request, $productQuery, $productFilter);
+
+        $request->attributes->set('emptyRoofRackBranch', $isVehicleMake && $models->isEmpty());
 
         return view('catalog.categories.show', compact(
             'rootCategory',
@@ -118,9 +124,8 @@ class RoofRackCategoryController extends Controller
             ->where('slug', $model)
             ->firstOrFail();
         $generations = $currentModel->generations()
-            ->active()
-            ->whereHas('configurations', fn (Builder $configurations) => $configurations->active())
-            ->withCount(['configurations' => fn (Builder $configurations) => $configurations->active()])
+            ->visibleInRoofRackCatalog()
+            ->withCount(['configurations' => fn (Builder $configurations) => $configurations->visibleInRoofRackCatalog()])
             ->get();
         [$products, $filterOptions, $filters, $unfilteredProductCount] = $this->filteredProducts(
             $request,
@@ -130,11 +135,15 @@ class RoofRackCategoryController extends Controller
                 ->whereHas('fitments', fn (Builder $fitments) => $fitments
                     ->active()
                     ->where('fitment_product.status', 'active')
-                    ->whereHas('configurations.generation', fn (Builder $generations) => $generations
+                    ->whereHas('configurations', fn (Builder $configurations) => $configurations
                         ->active()
-                        ->where('vehicle_model_id', $currentModel->id))),
+                        ->whereHas('generation', fn (Builder $generations) => $generations
+                            ->active()
+                            ->where('vehicle_model_id', $currentModel->id)))),
             $productFilter,
         );
+
+        $request->attributes->set('emptyRoofRackBranch', $generations->isEmpty());
 
         return view('catalog.models.show', compact(
             'rootCategory',
@@ -188,7 +197,7 @@ class RoofRackCategoryController extends Controller
         }
 
         $configurations = $currentGeneration->configurations()
-            ->active()
+            ->visibleInRoofRackCatalog()
             ->with(['bodyStyle', 'roofType'])
             ->get();
 
@@ -205,6 +214,8 @@ class RoofRackCategoryController extends Controller
                         ->where('vehicle_generation_id', $currentGeneration->id))),
             $productFilter,
         );
+
+        $request->attributes->set('emptyRoofRackBranch', $configurations->isEmpty());
 
         return view('catalog.generations.show', compact(
             'rootCategory',
@@ -249,6 +260,13 @@ class RoofRackCategoryController extends Controller
                         ->whereKey($currentConfiguration->id))),
             $productFilter,
         );
+
+        // A saved vehicle can narrow the results even on a populated configuration page.
+        if ($unfilteredProductCount === 0) {
+            $empty = ! $request->attributes->get('vehicleConfiguration')
+                || ! $currentConfiguration->newQuery()->whereKey($currentConfiguration->id)->visibleInRoofRackCatalog()->exists();
+            $request->attributes->set('emptyRoofRackBranch', $empty);
+        }
 
         return view('catalog.configurations.show', compact(
             'rootCategory', 'currentCategory', 'currentModel', 'currentGeneration', 'currentConfiguration',
@@ -295,6 +313,7 @@ class RoofRackCategoryController extends Controller
         ];
 
         return $models
+            ->toBase()
             ->keyBy('name')
             ->only($popularModelNames[$make->slug] ?? [])
             ->values();

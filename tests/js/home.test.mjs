@@ -38,8 +38,14 @@ function callbackDialog() {
     const honeypot = element();
     honeypot.tabIndex = -1;
     const modal = element();
-    modal.querySelector = () => name;
-    modal.querySelectorAll = () => [close, name, honeypot, submit];
+    const fields = element();
+    const inputs = Object.fromEntries(['request_type', 'source', 'vehicle_configuration_id', 'vehicle_make', 'vehicle_model',
+        'vehicle_year', 'comment', 'equipment_type'].map((key) => [key, element()]));
+    modal.querySelector = (selector) => ({
+        form: { elements: inputs }, '[data-selection-fields]': fields, '[type="submit"]': submit,
+        'input[name="name"]': name,
+    })[selector] ?? element();
+    modal.querySelectorAll = (selector) => selector.includes('error') ? [] : [close, name, honeypot, submit];
     const trigger = element();
     const overlay = element();
     document.querySelector = (selector) => ({
@@ -55,7 +61,7 @@ function callbackDialog() {
     };
     vm.runInNewContext(script, { document, window });
     return {
-        document, modal, trigger, name, close, submit, goals,
+        document, modal, trigger, name, close, submit, goals, fields, inputs,
         link(href) { listeners.click({ target: { closest: () => ({ getAttribute: () => href }) } }); },
         key(key, shiftKey = false) {
             let prevented = false;
@@ -90,6 +96,25 @@ test('only contact links and the installation trigger send their respective goal
     page.trigger.dataset.metrikaGoal = 'installation_booking_opened';
     page.trigger.click();
     assert.deepEqual(page.goals, ['contact_phone', 'contact_email', 'installation_booking_opened']);
+});
+
+test('consultation restores the regular callback without vehicle data', () => {
+    const { trigger, inputs, fields, submit } = callbackDialog();
+    trigger.dataset = { requestType: 'vehicle_selection', source: 'catalog', configuration: '14', make: 'Toyota', model: 'Camry' };
+    trigger.click();
+    assert.equal(fields.disabled, false);
+    assert.equal(inputs.vehicle_model.value, 'Camry');
+    assert.equal(inputs.vehicle_model.readOnly, true);
+    assert.equal(inputs.vehicle_configuration_id.value, '14');
+    trigger.dataset = { requestType: 'installation', source: 'installation' };
+    trigger.click();
+    assert.equal(fields.disabled, true);
+    assert.equal(inputs.request_type.value, 'installation');
+    assert.equal(inputs.vehicle_configuration_id.value, '');
+    trigger.dataset = {};
+    trigger.click();
+    assert.equal(inputs.request_type.value, 'callback');
+    assert.equal(submit.textContent, 'Жду звонка');
 });
 
 function brandPicker(mobile = false) {

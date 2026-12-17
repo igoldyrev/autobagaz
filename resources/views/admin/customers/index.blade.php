@@ -34,7 +34,7 @@
             </form>
             <div class="table-wrap processing-table-wrap">
                 <table class="admin-table processing-table">
-                    <thead><tr><th>Клиент</th><th>Звонки</th><th>Прокат</th><th>Заказы</th><th>Покупки</th><th>Последнее обращение</th></tr></thead>
+                    <thead><tr><th>Клиент</th><th>Консультации</th><th>Прокат</th><th>Заказы</th><th>Покупки</th><th>Последнее обращение</th></tr></thead>
                     <tbody>
                     @forelse ($customers as $contact)
                         <tr class="admin-table__linked-row">
@@ -44,7 +44,7 @@
                                 @if ($contact->names_count > 1)<span class="status">Разные имена</span>@endif
                                 <br><a href="tel:{{ $contact->phone }}">{{ App\Support\CustomerPhone::display($contact->phone) }}</a>
                             </td>
-                            <td data-label="Звонки">{{ $contact->callbacks }}</td>
+                            <td data-label="Консультации">{{ $contact->callbacks }}</td>
                             <td data-label="Прокат">{{ $contact->rentals }}</td>
                             <td data-label="Заказы">{{ $contact->orders }}</td>
                             <td data-label="Покупки">{{ number_format($contact->spent, 2, ',', ' ') }} ₽</td>

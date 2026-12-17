@@ -4,7 +4,7 @@ namespace App\Support;
 
 class PersonalDataConsent
 {
-    public const VERSION = '2026-10-22-2';
+    public const VERSION = '2026-12-17';
 
     public static function view(): string
     {

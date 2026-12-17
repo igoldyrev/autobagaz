@@ -13,7 +13,7 @@
     const status = document.querySelector('[data-analytics-status]');
     const closeButton = document.querySelector('[data-analytics-close]');
     const settingButtons = document.querySelectorAll('[data-analytics-settings]');
-    const goals = new Set(['contact_phone', 'contact_email', 'installation_booking_opened', 'callback_sent', 'rental_request_sent', 'order_created']);
+    const goals = new Set(['contact_phone', 'contact_email', 'installation_booking_opened', 'callback_sent', 'vehicle_selection_sent', 'installation_request_sent', 'rental_request_sent', 'order_created']);
     let initialized = false;
     let loading = false;
     const pendingEvents = [];

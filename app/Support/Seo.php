@@ -133,6 +133,10 @@ class Seo
             return 'noindex,nofollow';
         }
 
+        if ($request->attributes->get('emptyRoofRackBranch')) {
+            return 'noindex,follow';
+        }
+
         // Tracking parameters do not create new pages; filters and sorting do.
         foreach (array_keys($request->query()) as $key) {
             if ($key !== 'page' && ! str_starts_with($key, 'utm_') && ! in_array($key, ['gclid', 'yclid', '_openstat'], true)) {

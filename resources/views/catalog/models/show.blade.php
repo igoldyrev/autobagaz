@@ -51,6 +51,8 @@
     @if ($unfilteredProductCount > 0)
         @include('catalog.products._filters', ['horizontal' => true])
         @include('catalog.products._filtered_results')
+    @elseif (request()->attributes->get('emptyRoofRackBranch'))
+        @include('catalog.vehicle-fitment._consultation', ['source' => 'catalog', 'make' => $currentCategory, 'model' => $currentModel ?? null])
     @else
     <div class="catalog-category-hero">
         <img

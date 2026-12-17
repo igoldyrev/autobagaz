@@ -38,6 +38,8 @@ class FitmentController extends Controller
                 $query->where(fn (Builder $query) => $query->where('name', 'like', $search)->orWhere('code', 'like', $search));
             })
             ->when($request->string('verification_status')->isNotEmpty(), fn (Builder $query) => $query->where('verification_status', $request->string('verification_status')))
+            ->when($configuration && $request->input('quality') === 'linked', fn (Builder $query) => $query
+                ->whereHas('configurations', fn (Builder $items) => $items->whereKey($configuration->id)))
             ->when($request->string('quality')->value() === 'no_products', fn (Builder $query) => $query->active()->doesntHave('products'))
             ->when($request->string('quality')->value() === 'no_configurations', fn (Builder $query) => $query->active()->doesntHave('configurations'))
             ->orderBy('name')->paginate(30)->withQueryString();

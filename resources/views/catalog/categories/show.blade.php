@@ -70,6 +70,8 @@
         @endif
     @elseif ($unfilteredProductCount > 0)
         @include('catalog.products._filtered_list')
+    @elseif (request()->attributes->get('emptyRoofRackBranch'))
+        @include('catalog.vehicle-fitment._consultation', ['source' => 'catalog', 'make' => $currentCategory, 'model' => $currentModel ?? null])
     @else
         <div class="catalog-category-hero">
             <img

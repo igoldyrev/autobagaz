@@ -34,7 +34,7 @@
                     @if ($installationService->description)
                         <p class="installation-page__note">{{ $installationService->description }}</p>
                     @endif
-                    <button class="installation-page__button" type="button" data-callback-open data-metrika-goal="installation_booking_opened">Записаться на установку</button>
+                    <button class="installation-page__button" type="button" data-callback-open data-request-type="installation" data-source="installation" data-metrika-goal="installation_booking_opened">Записаться на установку</button>
                 @else
                     <p>Уточните возможность установки и свободное время по телефону.</p>
                     <a class="installation-page__button" href="tel:+73422889929">Позвонить: +7 (342) 288-99-29</a>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CatalogCategory;
+use App\Models\Fitment;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\VehicleConfiguration;
@@ -165,7 +166,7 @@ class SeoTest extends TestCase
         }
 
         $this->assertContains('https://autobagaz.ru/products/'.$active->slug, $urls);
-        $this->assertContains($makeUrl, $urls);
+        $this->assertNotContains($makeUrl, $urls);
         $this->assertContains('https://autobagaz.ru/', $urls);
         $this->assertContains('https://autobagaz.ru/autobagazhniki', $urls);
         $this->assertCount(count(array_unique($urls)), $urls);
@@ -183,6 +184,12 @@ class SeoTest extends TestCase
                 ->whereHas('vehicleModel', fn ($query) => $query->active()
                     ->whereHas('make', fn ($query) => $query->active()->whereHas('catalogCategories', fn ($query) => $query->where('slug', 'autobagazhniki')))))
             ->with('generation.vehicleModel.make')->firstOrFail();
+        $rack = Product::query()->create(['name' => 'Багажник', 'slug' => 'seo-rack', 'price' => 100, 'stock' => 0, 'is_active' => true]);
+        $rack->roofRack()->create([]);
+        $fitment = Fitment::query()->create(['code' => 'SEO', 'name' => 'SEO', 'is_active' => true]);
+        $fitment->products()->attach($rack, ['status' => 'active']);
+        $fitment->configurations()->attach($configuration);
+
         $generation = $configuration->generation;
         $model = $generation->vehicleModel;
         $parameters = [$model->make->slug, $model->slug, $generation->slug];
@@ -197,7 +204,9 @@ class SeoTest extends TestCase
         $urls = $sitemap->all();
         $this->assertNotContains($configurationUrl, $urls);
         $this->assertNotContains($generationUrl, $urls);
-        $this->assertContains($modelUrl, $urls);
+        $this->assertNotContains($modelUrl, $urls);
+        $generation->update(['is_active' => true]);
+        $this->assertContains($modelUrl, $sitemap->all());
         $model->update(['is_active' => false]);
         $this->assertNotContains($modelUrl, $sitemap->all());
     }

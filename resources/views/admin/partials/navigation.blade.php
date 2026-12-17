@@ -33,11 +33,11 @@
                 <strong class="admin-nav-count" aria-label="Заявки на прокат, новых {{ $newRequests->rentals }}">{{ $newRequests->rentals }}</strong>
             @endif
         </a>
-        <a href="{{ route('admin.callback-requests.index') }}" @if (request()->routeIs('admin.callback-requests.*')) aria-current="page" @endif title="Обратные звонки">
+        <a href="{{ route('admin.callback-requests.index') }}" @if (request()->routeIs('admin.callback-requests.*')) aria-current="page" @endif title="Консультации">
             @include('admin.partials.icon', ['icon' => 'phone'])
-            <span>Обратные звонки</span>
+            <span>Консультации</span>
             @if ($newRequests->callbacks > 0)
-                <strong class="admin-nav-count" aria-label="Обратные звонки, новых {{ $newRequests->callbacks }}">{{ $newRequests->callbacks }}</strong>
+                <strong class="admin-nav-count" aria-label="Консультации, новых {{ $newRequests->callbacks }}">{{ $newRequests->callbacks }}</strong>
             @endif
         </a>
     @endif

@@ -101,6 +101,34 @@ document.addEventListener('DOMContentLoaded', () => {
     const overlay = document.querySelector('[data-callback-overlay]');
     const openButtons = document.querySelectorAll('[data-callback-open]');
     const closeButton = document.querySelector('[data-callback-close]');
+    const consultation = modal?.querySelector('form')?.elements;
+    const setMode = (mode, context = null) => {
+        if (!consultation) return;
+        const selection = mode === 'vehicle_selection';
+        const installation = mode === 'installation';
+        const fields = modal.querySelector('[data-selection-fields]');
+        fields.hidden = fields.disabled = !selection;
+        consultation.request_type.value = selection || installation ? mode : 'callback';
+        modal.querySelector('h2').textContent = selection ? 'Индивидуальный подбор' : installation ? 'Заявка на установку' : 'Заказать обратный звонок';
+        modal.querySelector('.callback-widget__lead').textContent = selection ? 'Менеджер проверит совместимость и перезвонит вам.'
+            : installation ? 'Менеджер перезвонит, чтобы согласовать время установки.' : 'Оставьте контакты — менеджер перезвонит вам в ближайшее время.';
+        modal.querySelector('[type="submit"]').textContent = selection ? 'Заказать подбор' : installation ? 'Отправить заявку' : 'Жду звонка';
+        if (context) {
+            consultation.source.value = context.source || 'widget';
+            consultation.vehicle_configuration_id.value = context.configuration || '';
+            consultation.vehicle_make.value = context.make || '';
+            consultation.vehicle_model.value = context.model || '';
+            consultation.vehicle_year.value = context.year || '';
+            const summary = modal.querySelector('[data-vehicle-summary]');
+            summary.textContent = context.details || '';
+            summary.hidden = !context.details;
+            consultation.comment.value = context.configuration ? '' : context.details || '';
+            consultation.equipment_type.value = 'rack';
+            modal.querySelectorAll('.callback-widget__error, .personal-data-consent__error').forEach((error) => error.hidden = true);
+        }
+        consultation.vehicle_make.readOnly = consultation.vehicle_model.readOnly = Boolean(consultation.vehicle_configuration_id.value);
+    };
+    if (consultation) setMode(consultation.request_type.value);
     let modalTrigger;
 
     modal?.setAttribute('role', 'dialog');
@@ -119,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     openButtons.forEach((openButton) => openButton.addEventListener('click', () => {
         modalTrigger = openButton;
+        setMode(openButton.dataset.requestType, openButton.dataset);
         const goal = openButton.dataset.metrikaGoal;
         if (goal) reachMetrikaGoal(goal);
 

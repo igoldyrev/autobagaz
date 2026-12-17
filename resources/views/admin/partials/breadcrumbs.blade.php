@@ -73,7 +73,7 @@
     } elseif (str_starts_with($routeName, 'admin.orders.')) {
         $items[] = ['label' => 'Заказы', 'url' => route('admin.orders.index')];
     } elseif (str_starts_with($routeName, 'admin.callback-requests.')) {
-        $items[] = ['label' => 'Обратные звонки', 'url' => route('admin.callback-requests.index')];
+        $items[] = ['label' => 'Консультации', 'url' => route('admin.callback-requests.index')];
     } elseif (str_starts_with($routeName, 'admin.rental-requests.')) {
         $items[] = ['label' => 'Заявки на прокат', 'url' => route('admin.rental-requests.index')];
     } elseif ($routeName === 'admin.activity.index') {

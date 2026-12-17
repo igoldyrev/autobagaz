@@ -149,7 +149,7 @@ test('blocked cookies fail closed without loading analytics', () => {
 });
 
 test('contact, installation and form goals send no personal data', () => {
-    for (const goal of ['contact_phone', 'contact_email', 'installation_booking_opened', 'callback_sent', 'rental_request_sent']) {
+    for (const goal of ['contact_phone', 'contact_email', 'installation_booking_opened', 'callback_sent', 'vehicle_selection_sent', 'installation_request_sent', 'rental_request_sent']) {
         const page = browser({ cookie: choice('accepted') });
         page.goal(goal, { phone: 'secret' });
         page.load();

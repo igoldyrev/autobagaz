@@ -156,15 +156,15 @@
                 <section class="home-section" aria-labelledby="vehicle-products-title">
                     <h2 class="title title-h2" id="vehicle-products-title">Популярные товары для вашего автомобиля</h2>
                     @if ($selectedVehicle && $homeProducts->isNotEmpty())
-                        <p class="vehicle-products__lead">Подходит для {{ $selectedVehicle->labelForYear($selectedVehicleYear) }}</p>
+                        <p class="vehicle-products__lead">Оборудование для {{ $selectedVehicle->labelForYear($selectedVehicleYear) }}</p>
                         @include('catalog.products._grid', ['products' => $homeProducts])
-                        <a class="link-green" href="{{ route('catalog.vehicle-fitment.index', array_filter(['vehicle_configuration_id' => $selectedVehicle->id, 'vehicle_year' => $selectedVehicleYear])) }}">Все подходящие товары</a>
+                        <a class="link-green" href="{{ route('catalog.vehicle-fitment.index', array_filter(['vehicle_configuration_id' => $selectedVehicle->id, 'vehicle_year' => $selectedVehicleYear])) }}">Все варианты оборудования</a>
                     @elseif ($selectedVehicle)
                         <div class="records-placeholder records-placeholder--list"><p>Для выбранного автомобиля пока нет подтверждённо совместимых товаров.</p></div>
                     @else
                         <div class="vehicle-products-empty">
                             <span class="vehicle-products-empty__icon" aria-hidden="true"><i class="fa fa-car"></i></span>
-                            <div><p>Выберите автомобиль в форме выше — покажем багажники, боксы и крепления, которые точно подойдут.</p><a class="vehicle-products-empty__link" href="#vehicle-picker">Начать подбор</a></div>
+                            <div><p>Выберите автомобиль в форме выше — покажем багажники, боксы и крепления.</p><a class="vehicle-products-empty__link" href="#vehicle-picker">Начать подбор</a></div>
                         </div>
                     @endif
                 </section>

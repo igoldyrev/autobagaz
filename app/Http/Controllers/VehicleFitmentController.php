@@ -7,6 +7,7 @@ use App\Models\VehicleConfiguration;
 use App\Models\VehicleMake;
 use App\Models\VehicleModel;
 use App\Services\VehicleCatalogService;
+use App\Support\Seo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -180,7 +181,9 @@ class VehicleFitmentController extends Controller
             $body .= ', '.$configuration->doors_count.' дв.';
         }
 
-        return $body.' — '.$configuration->year_label;
+        $body = app(Seo::class)->vehicleName('', $body);
+
+        return str_contains($body, $configuration->year_label) ? $body : $body.' — '.$configuration->year_label;
     }
 
     private function mountingLabel(VehicleConfiguration $configuration): string

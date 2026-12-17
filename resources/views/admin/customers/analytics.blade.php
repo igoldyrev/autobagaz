@@ -51,7 +51,7 @@
                 <section class="dashboard-panel">
                     <div class="dashboard-panel__heading">
                         <h2>Клиенты по датам</h2>
-                        <span class="table-secondary">Звонки — {{ $totals->calls ?? 0 }} · Прокат — {{ $totals->rentals ?? 0 }} · Заказы — {{ $totals->orders ?? 0 }}</span>
+                        <span class="table-secondary">Звонки — {{ $totals->calls - $totals->selections - $totals->installations }} · Подбор — {{ $totals->selections ?? 0 }} · Установка — {{ $totals->installations ?? 0 }} · Прокат — {{ $totals->rentals ?? 0 }} · Заказы — {{ $totals->orders ?? 0 }}</span>
                     </div>
                     @foreach ($trend as $point)
                         <a class="analytics-bar text-link" href="{{ route('admin.customers.analytics', $point['dates']) }}">
@@ -63,10 +63,10 @@
                     <p class="table-secondary">Нажмите на интервал, чтобы открыть отчёт за эти даты. Клиент учитывается один раз в каждом интервале.</p>
                 </section>
                 <section class="dashboard-panel">
-                    <h2>От заявки на звонок до заказа</h2>
+                    <h2>От консультации до заказа</h2>
                     <p class="analytics-rate">{{ $percent($totals->converted, $totals->callers) }}</p>
                     @foreach ([
-                        ['calls', 'Заказали звонок', $totals->callers],
+                        ['calls', 'Оставили заявку на консультацию', $totals->callers],
                         ['converted', 'Оформили заказ', $totals->converted],
                         ['purchased', 'Совершили покупку', $totals->purchased],
                         ['pending', 'Без заказа · в работе', $totals->pending],
@@ -109,12 +109,12 @@
                 </div>
                 <div class="table-wrap processing-table-wrap">
                     <table class="admin-table processing-table">
-                        <thead><tr><th>Клиент</th><th>Звонки</th><th>Прокат</th><th>Заказы</th><th>Покупки</th><th>Сумма покупок</th><th>Последнее обращение</th></tr></thead>
+                        <thead><tr><th>Клиент</th><th>Консультации</th><th>Прокат</th><th>Заказы</th><th>Покупки</th><th>Сумма покупок</th><th>Последнее обращение</th></tr></thead>
                         <tbody>
                             @forelse ($clients as $client)
                                 <tr>
                                     <td data-label="Клиент"><a class="text-link" href="{{ route('admin.customers.show', $client->customer_id) }}">{{ $client->name }} · №{{ $client->customer_id }}</a></td>
-                                    <td data-label="Звонки">{{ $client->calls }}</td>
+                                    <td data-label="Консультации">{{ $client->calls }}</td>
                                     <td data-label="Прокат">{{ $client->rentals }}</td>
                                     <td data-label="Заказы">{{ $client->order_count }}</td>
                                     <td data-label="Покупки">{{ $client->purchases }}</td>
@@ -134,7 +134,7 @@
                 <p>Период определяется датой создания заказа или заявки. Статусы и ответственные берутся на текущий момент. Архив учитывается. Обезличенные обращения и записи без привязки к клиенту исключены.</p>
                 <p>Новый клиент впервые обратился в выбранном периоде. У вернувшегося есть более ранние обращения. Отсчёт идёт по сохранившейся истории.</p>
                 <p>В заказы входят все статусы. Покупка — завершённый оплаченный заказ без возврата. Сумма берётся из подтверждённой оплаты. Повторный покупатель совершил покупку за период и имеет не менее двух покупок к концу периода.</p>
-                <p>Конверсия считается по клиентам, а не по числу заявок. Сопоставляем первую заявку на звонок и последующий заказ того же контакта. Если заказа нет, разделяем клиентов с открытыми заявками и тех, у кого все заявки закрыты. Это оценка по последовательности событий, прямой связи между заявкой и заказом нет.</p>
+                <p>Конверсия считается по клиентам, а не по числу заявок. Сопоставляем первую заявку на звонок, подбор или установку и последующий заказ того же контакта. Если заказа нет, разделяем клиентов с открытыми заявками и тех, у кого все заявки закрыты. Это оценка по последовательности событий, прямой связи между заявкой и заказом нет.</p>
                 <p>Если один клиент обращался к нескольким менеджерам, он учтён у каждого из них. Прочерк означает, что для расчёта недостаточно данных.</p>
             </details>
         </main>

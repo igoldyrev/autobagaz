@@ -7,14 +7,28 @@ use App\Models\CompatibilityOverride;
 use App\Models\Fitment;
 use App\Models\Product;
 use App\Models\VehicleConfiguration;
+use App\Services\VehicleCatalogQuality;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class CompatibilityQualityController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(Request $request, VehicleCatalogQuality $catalog): View
     {
+        $levels = $catalog->levels();
+        $rows = collect($levels)->collapse();
+        if ($request->boolean('catalog')) {
+            return $this->catalog($request, $levels, $rows);
+        }
+        $summary = collect($levels)->map(fn ($items) => $items->countBy('status'));
+
         return view('admin.compatibility-quality.index', [
+            'summary' => $summary,
+            'totals' => $rows->countBy('status'),
+            'problems' => $rows->countBy('reason')->only(array_keys(VehicleCatalogQuality::PROBLEMS)),
             'metrics' => [
                 [
                     'count' => Product::query()->whereHas('roofRack')->where('is_active', true)
@@ -69,5 +83,32 @@ class CompatibilityQualityController extends Controller
             ->selectRaw('MIN(id)')
             ->groupBy(['vehicle_configuration_id', 'fitment_id', 'base_product_id', 'accessory_product_id', 'priority'])
             ->havingRaw('COUNT(DISTINCT status) > 1');
+    }
+
+    private function catalog(Request $request, array $levels, Collection $rows): View
+    {
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $rows = $rows->filter(function ($row) use ($request) {
+            foreach (['level', 'status', 'reason'] as $field) {
+                if ($request->filled($field) && $request->input($field) !== $row->$field) {
+                    return false;
+                }
+            }
+            foreach (['make', 'model'] as $field) {
+                if ($request->filled($field) && ($row->ids[$field] ?? null) !== $request->integer($field)) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->sortBy('path', SORT_NATURAL | SORT_FLAG_CASE);
+
+        return view('admin.compatibility-quality.catalog', [
+            'makes' => $levels['make'],
+            'models' => $levels['model']->sortBy('path'),
+            'pages' => (new LengthAwarePaginator($rows->forPage($page, 30), $rows->count(), 30, $page, [
+                'path' => $request->url(),
+            ]))->withQueryString(),
+        ]);
     }
 }

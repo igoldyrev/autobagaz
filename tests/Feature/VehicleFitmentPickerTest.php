@@ -65,9 +65,9 @@ class VehicleFitmentPickerTest extends TestCase
         $this->get(route('home', ['vehicle_configuration_id' => $configuration->id]))
             ->assertOk()
             ->assertSee('Популярные товары для вашего автомобиля')
-            ->assertSee('Подходит для '.$configuration->vehicle_label)
+            ->assertSee('Оборудование для '.$configuration->vehicle_label)
             ->assertSee($rack->name)
-            ->assertSee('Все подходящие товары');
+            ->assertSee('Все варианты оборудования');
     }
 
     public function test_picker_batches_current_availability_for_all_product_types_even_with_cached_summary(): void
@@ -249,7 +249,7 @@ class VehicleFitmentPickerTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertSee('Подходит для '.$configuration->vehicle_label)
+            ->assertSee('Оборудование для '.$configuration->vehicle_label)
             ->assertSee('Подходит для вашей '.$configuration->vehicle_label)
             ->assertSee($rack->name)
             ->assertSee($box->name)

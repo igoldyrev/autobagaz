@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Seo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,6 +54,13 @@ class VehicleConfiguration extends Model
         return $query->where('is_active', true);
     }
 
+    public function scopeVisibleInRoofRackCatalog(Builder $query): Builder
+    {
+        return $query->active()->whereHas('fitments', fn (Builder $fitments) => $fitments
+            ->active()
+            ->whereHas('products', fn (Builder $products) => $products->activeFitmentRoofRacks()));
+    }
+
     public function getYearLabelAttribute(): string
     {
         $yearFrom = $this->year_from ?: $this->generation?->year_from;
@@ -73,12 +81,9 @@ class VehicleConfiguration extends Model
     public function labelForYear(?int $year = null): string
     {
         $model = $this->generation?->vehicleModel;
-        $parts = array_filter([
-            $model?->make?->name,
-            $model?->name,
-            $year ?: $this->year_label,
-        ]);
 
-        return implode(' ', $parts);
+        return app(Seo::class)->vehicleName(
+            (string) $model?->make?->name, (string) $model?->name, (string) ($year ?: $this->year_label),
+        );
     }
 }

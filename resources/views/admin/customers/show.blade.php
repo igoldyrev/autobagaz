@@ -20,7 +20,7 @@
             @endif
             <section class="admin-card order-details">
                 <h2>Обращения</h2>
-                <p>Звонки — {{ $contact->callbacks }} · Прокат — {{ $contact->rentals }} · Заказы — {{ $contact->orders }}</p>
+                <p>Консультации — {{ $contact->callbacks }} · Прокат — {{ $contact->rentals }} · Заказы — {{ $contact->orders }}</p>
                 <strong>Сумма покупок — {{ number_format($contact->spent, 2, ',', ' ') }} ₽</strong>
             </section>
             <nav class="toolbar customer-links" aria-label="Разделы карточки">
@@ -37,6 +37,9 @@
                     @foreach ($events as $event)
                         <li>
                             <time>{{ $event->date }}</time> · <a class="text-link" href="{{ $event->url }}">{{ $event->label }}</a>
+                            @if ($event->vehicle_make)
+                                · {{ app(App\Support\Seo::class)->vehicleName($event->vehicle_make, $event->vehicle_model, (string) $event->vehicle_year) }}
+                            @endif
                             @if ($event->event_id)
                                 <p><strong>{{ $event->manager }}</strong> · {{ $event->description }}</p>
                             @else

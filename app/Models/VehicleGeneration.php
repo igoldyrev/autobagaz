@@ -38,6 +38,11 @@ class VehicleGeneration extends Model
         return $query->where('is_active', true);
     }
 
+    public function scopeVisibleInRoofRackCatalog(Builder $query): Builder
+    {
+        return $query->active()->whereHas('configurations', fn (Builder $configurations) => $configurations->visibleInRoofRackCatalog());
+    }
+
     public function getYearLabelAttribute(): string
     {
         if ($this->year_from && $this->year_to) {

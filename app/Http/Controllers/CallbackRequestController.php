@@ -19,7 +19,7 @@ class CallbackRequestController extends Controller
             $callbackRequest = CallbackRequest::query()->firstOrCreate([
                 'callback_token' => $request->validated('callback_token') ?? (string) Str::uuid(),
             ], [
-                ...$request->safe()->only(['name', 'phone']),
+                ...$request->consultationData(),
                 ...PersonalDataConsent::attributes(),
                 'assignee_id' => app(OrderWorkflow::class)->defaultAssigneeId(),
             ]);
@@ -38,6 +38,10 @@ class CallbackRequestController extends Controller
 
         return back()
             ->with('callback_success', 'Заявка принята. Мы перезвоним вам в ближайшее время.')
-            ->with('metrika_goal', 'callback_sent');
+            ->with('metrika_goal', match ($callbackRequest->request_type) {
+                'vehicle_selection' => 'vehicle_selection_sent',
+                'installation' => 'installation_request_sent',
+                default => 'callback_sent',
+            });
     }
 }

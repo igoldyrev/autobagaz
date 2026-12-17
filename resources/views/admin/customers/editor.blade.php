@@ -1,4 +1,5 @@
 @php
+    $prefill = $prefill ?? null;
     $key = $contact->customer_id.'-'.$section.'-'.($entry?->id ?? 'new');
     $restore = old('editor') === $key;
     $endpoint = 'admin.customers.'.$section.'.';
@@ -12,10 +13,10 @@
         <input type="hidden" name="editor" value="{{ $key }}">
         @if ($section === 'vehicles')
             <label class="field">Марка, модель и год
-                <input name="label" maxlength="180" required placeholder="Kia Rio IV, 2020" value="{{ $restore ? old('label') : $entry?->label }}">
+                <input name="label" maxlength="180" required placeholder="Kia Rio IV, 2020" value="{{ $restore ? old('label') : ($entry?->label ?? $prefill?->vehicleLabel() ?? null) }}">
             </label>
             <label class="field">Кузов, крыша и установленное оборудование
-                <textarea name="details" maxlength="1000" placeholder="Седан, гладкая крыша, поперечины Lux">{{ $restore ? old('details') : $entry?->details }}</textarea>
+                <textarea name="details" maxlength="1000" placeholder="Седан, гладкая крыша, поперечины Lux">{{ $restore ? old('details') : ($entry?->details ?? $prefill?->vehicleDetailsLabel() ?? null) }}</textarea>
             </label>
         @elseif ($section === 'notes')
             <label class="field">Внутренняя заметка

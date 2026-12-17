@@ -6,7 +6,8 @@
     min-width: 0;
 }
 
-.wrapper__content > .breadcrumbs {
+.wrapper__content > .breadcrumbs,
+.installation-page > .breadcrumbs {
     width: 100%;
     max-width: 100%;
 }
@@ -376,8 +377,25 @@ a.catalog-pagination__item:hover, a.catalog-pagination__item:focus-visible { bor
     }
 
     .catalog-sidebar {
+        flex-basis: auto;
         width: auto;
         margin: 0 15px 15px;
+    }
+
+    /* Оставляем справа место для плавающей кнопки при прокрутке списка. */
+    body:has(.model-picker__popular) .callback-widget__trigger {
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    body:has(.model-picker__popular) .callback-widget__trigger span {
+        display: none;
+    }
+
+    .model-picker__popular {
+        padding-right: 60px;
     }
 
     .catalog-sidebar__section {

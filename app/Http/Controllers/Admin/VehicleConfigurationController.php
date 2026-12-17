@@ -10,20 +10,23 @@ use App\Models\VehicleGeneration;
 use App\Models\VehicleMake;
 use App\Models\VehicleModel;
 use App\Models\VehicleRoofType;
+use App\Services\VehicleCatalogQuality;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class VehicleConfigurationController extends Controller
 {
-    public function index(Request $request, VehicleMake $vehicleMake, VehicleModel $vehicleModel, VehicleGeneration $vehicleGeneration): View
+    public function index(Request $request, VehicleCatalogQuality $quality, VehicleMake $vehicleMake, VehicleModel $vehicleModel, VehicleGeneration $vehicleGeneration): View
     {
         $this->ensureRelated($vehicleMake, $vehicleModel, $vehicleGeneration);
+        $catalog = $quality->directory('configuration', $request->string('status')->value(), $request->string('reason')->value());
         $vehicleConfigurations = $vehicleGeneration->configurations()->with(['bodyStyle', 'roofType'])
             ->when($request->string('search')->isNotEmpty(), fn ($query) => $query->where('display_name', 'like', '%'.$request->string('search').'%'))
+            ->when($request->anyFilled(['status', 'reason']), fn ($query) => $query->whereIntegerInRaw('id', $catalog->keys()))
             ->paginate(30)->withQueryString();
 
-        return view('admin.vehicles.vehicle-configurations.index', compact('vehicleMake', 'vehicleModel', 'vehicleGeneration', 'vehicleConfigurations'));
+        return view('admin.vehicles.vehicle-configurations.index', compact('catalog', 'vehicleMake', 'vehicleModel', 'vehicleGeneration', 'vehicleConfigurations'));
     }
 
     public function create(VehicleMake $vehicleMake, VehicleModel $vehicleModel, VehicleGeneration $vehicleGeneration): View
