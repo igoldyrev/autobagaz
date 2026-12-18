@@ -13,9 +13,17 @@ class LegacyRedirectTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const PURCHASE_TARGETS = [
+        '/buy/reelingskrepysh' => '/products/bagaznik-na-reilingi-krepys',
+        '/buy/statnyec15' => '/products/bagaznik-v-statnye-mesta-s-15',
+        '/buy/vk2' => '/products/velokreplenie-lux-bike-1',
+        '/buy/shtatnye' => '/autobagazhniki/v-shtatnoe-mesto',
+    ];
+
     public function test_confirmed_old_urls_redirect_once_to_the_correct_public_page(): void
     {
         config(['seo.canonical_url' => 'https://autobagaz.ru', 'seo.indexing_enabled' => true]);
+        $this->createPurchaseTargets();
         foreach (config('legacy_urls') as $path => $mapping) {
             if ($mapping['catalog_if_empty'] ?? false) {
                 continue;
@@ -45,6 +53,7 @@ class LegacyRedirectTest extends TestCase
 
     public function test_historical_urls_follow_the_current_policy_on_the_test_domain(): void
     {
+        $this->createPurchaseTargets();
         $inventory = json_decode(file_get_contents(base_path('docs/releases/2026-10-26-url-mapping.json')), true, flags: JSON_THROW_ON_ERROR);
         $paths = array_column(array_filter($inventory['urls'], fn ($entry) => in_array($entry['decision'], ['no_equivalent_404', 'news_decision_deferred'], true)), 'path');
         $this->assertCount(148, $paths);
@@ -54,16 +63,25 @@ class LegacyRedirectTest extends TestCase
                 ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 
             match (true) {
-                $path === '/expidition', str_starts_with($path, '/expidition/') => $response->assertNotFound()->assertHeaderMissing('Location'),
+                isset(self::PURCHASE_TARGETS[$path]) => $response->assertRedirect('https://new.autobagaz.ru'.self::PURCHASE_TARGETS[$path])->assertStatus(301),
                 str_starts_with($path, '/prokat/') => $response->assertRedirect('https://new.autobagaz.ru/prokat')->assertStatus(301),
-                $path === '/podbor' => $response->assertRedirect('https://new.autobagaz.ru/autobox')->assertStatus(301),
+                in_array($path, ['/podbor', '/inno/new-shadow', '/inno/roofbox'], true) => $response->assertRedirect('https://new.autobagaz.ru/autobox')->assertStatus(301),
+                in_array($path, ['/autobagazhnik/smooth', '/autobagazhnik/vodostok'], true) => $response->assertRedirect('https://new.autobagaz.ru/autobagazhniki')->assertStatus(301),
+                $path === '/user-agreement' => $response->assertRedirect('https://new.autobagaz.ru/politika-konfidentsialnosti')->assertStatus(301),
                 $path === '/inno/inno-basic' => $response->assertRedirect('https://new.autobagaz.ru/autobagazhniki')->assertStatus(302),
                 $path === '/inno/inno-boxes' => $response->assertRedirect('https://new.autobagaz.ru/autobox')->assertStatus(302),
-                default => $response->assertRedirect('https://new.autobagaz.ru')->assertStatus(301),
+                default => $response->assertNotFound()->assertHeaderMissing('Location'),
             };
         }
 
         $this->get('https://new.autobagaz.ru')->assertOk();
+    }
+
+    public function test_removed_gallery_albums_and_list_pages_return_404(): void
+    {
+        foreach (['/gallery/ladapriora-26052018-11', '/gallery?page=2', '/gallery.php', '/gallery.php?page=2', '/gallery.php?page=4', '/gallery.php?page=5'] as $path) {
+            $this->get($path)->assertNotFound()->assertHeaderMissing('Location');
+        }
     }
 
     public function test_inno_redirects_use_the_manufacturer_filter_when_products_are_published(): void
@@ -120,6 +138,12 @@ class LegacyRedirectTest extends TestCase
 
             $product->update(['is_active' => false]);
             $this->get($path)->assertRedirectToRoute('catalog.auto-boxes.index', [], 302);
+
+            $manufacturer->update(['is_active' => false]);
+            $this->get($path)->assertNotFound()->assertHeaderMissing('Location');
+
+            $manufacturer->update(['name' => $name.' (архив)', 'is_active' => true]);
+            $this->get($path)->assertNotFound()->assertHeaderMissing('Location');
         }
     }
 
@@ -138,6 +162,25 @@ class LegacyRedirectTest extends TestCase
         $this->get('/autobagazhnik/reelings')->assertNotFound();
         foreach (['/unknown-old-page', '/news/unknown-article', '/autobox/unknown-manufacturer', '/velokreplenya/unknown-mount', '/buy/unknown-product'] as $path) {
             $this->get($path)->assertNotFound()->assertHeaderMissing('Location');
+        }
+    }
+
+    public function test_old_purchase_form_has_no_redirect_to_a_missing_or_unpublished_product(): void
+    {
+        $this->get('/buy/vk2')->assertNotFound()->assertHeaderMissing('Location');
+
+        $this->createPurchaseTargets();
+        Product::query()->where('slug', 'velokreplenie-lux-bike-1')->update(['is_active' => false]);
+        $this->get('/buy/vk2')->assertNotFound()->assertHeaderMissing('Location');
+    }
+
+    private function createPurchaseTargets(): void
+    {
+        foreach (self::PURCHASE_TARGETS as $target) {
+            if (str_starts_with($target, '/products/')) {
+                $slug = basename($target);
+                Product::query()->create(['name' => $slug, 'slug' => $slug, 'price' => 10000, 'is_active' => true]);
+            }
         }
     }
 }

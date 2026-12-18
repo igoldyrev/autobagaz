@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AutoBoxManufacturer;
 use App\Models\CatalogCategory;
+use App\Models\Product;
 use App\Models\RoofRackManufacturer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,16 +20,20 @@ class LegacyRedirectController extends Controller
         if (isset($mapping['manufacturer'])) {
             $roofRackCatalog = $mapping['route'] === 'catalog.autobagazhniki.index';
             $manufacturerQuery = $roofRackCatalog ? RoofRackManufacturer::query() : AutoBoxManufacturer::query();
-            $manufacturerQuery->active()->whereRaw('LOWER(name) = ?', [mb_strtolower($mapping['manufacturer'])]);
+            $manufacturer = $manufacturerQuery->active()
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($mapping['manufacturer'])])->first();
+
+            if (! $manufacturer) {
+                abort_unless($mapping['catalog_if_missing'] ?? false, 404);
+
+                return redirect()->route($mapping['route']);
+            }
 
             if ($mapping['catalog_if_empty'] ?? false) {
-                $products = $roofRackCatalog ? 'roofRackProducts.product' : 'autoBoxProducts.product';
-                $manufacturer = $manufacturerQuery->whereHas($products, fn ($query) => $query->active())->first();
-                if (! $manufacturer) {
+                $products = $roofRackCatalog ? $manufacturer->roofRackProducts() : $manufacturer->autoBoxProducts();
+                if (! $products->whereHas('product', fn ($query) => $query->active())->exists()) {
                     return redirect()->route($mapping['route']);
                 }
-            } else {
-                $manufacturer = $manufacturerQuery->firstOrFail();
             }
 
             $parameters['manufacturer'] = [$manufacturer->id];
@@ -38,6 +43,10 @@ class LegacyRedirectController extends Controller
             CatalogCategory::query()->active()->where('slug', $parameters['category'])
                 ->whereHas('parent', fn ($query) => $query->active()->where('slug', 'autobagazhniki'))
                 ->firstOrFail();
+        }
+
+        if ($mapping['route'] === 'products.show') {
+            abort_unless(Product::query()->active()->where('slug', $parameters['product'])->exists(), 404);
         }
 
         return redirect()->route($mapping['route'], $parameters, 301);

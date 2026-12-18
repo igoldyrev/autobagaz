@@ -15,7 +15,9 @@ class ErrorPagesTest extends TestCase
             ->assertSee('href="/"', false)
             ->assertSee('content="noindex,nofollow"', false);
 
-        $this->get('/reelings/solaris')->assertStatus(301)->assertRedirect(route('home'));
+        $this->get('/reelings/solaris')->assertNotFound()->assertSeeText('Страница не найдена');
+        $this->get('/guestbook')->assertNotFound()->assertSeeText('Страница не найдена');
+        $this->get('/user-agreement')->assertStatus(301)->assertRedirect(route('privacy-policy'));
     }
 
     public function test_other_client_errors_use_the_same_design(): void
