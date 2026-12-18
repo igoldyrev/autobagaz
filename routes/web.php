@@ -56,6 +56,7 @@ use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SkiRackController;
 use App\Http\Controllers\VehicleFitmentController;
 use App\Http\Controllers\YookassaRefundWebhookController;
+use Illuminate\Routing\RedirectController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -67,6 +68,8 @@ foreach (array_keys(config('legacy_urls')) as $index => $legacyPath) {
 }
 Route::get('/prokat', [RentalController::class, 'index'])->name('rental');
 Route::get('/prokat/documents/{kind}', [RentalController::class, 'document'])->name('rental.document');
+Route::get('/prokat/{legacyPath}', RedirectController::class)->where('legacyPath', '.+')
+    ->defaults('destination', '/prokat')->defaults('status', 301)->name('legacy.redirect.rental');
 Route::post('/prokat', [RentalController::class, 'store'])->middleware('throttle:10,1')->block(10, 10)->name('rental.store');
 Route::get('/ustanovka', InstallationController::class)->name('installation');
 Route::get('/akcii', PromotionController::class)->name('promotions.index');

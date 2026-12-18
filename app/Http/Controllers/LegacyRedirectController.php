@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AutoBoxManufacturer;
 use App\Models\CatalogCategory;
+use App\Models\RoofRackManufacturer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -16,8 +17,20 @@ class LegacyRedirectController extends Controller
         $parameters = $mapping['parameters'] ?? [];
 
         if (isset($mapping['manufacturer'])) {
-            $manufacturer = AutoBoxManufacturer::query()->active()
-                ->whereRaw('LOWER(name) = ?', [mb_strtolower($mapping['manufacturer'])])->firstOrFail();
+            $roofRackCatalog = $mapping['route'] === 'catalog.autobagazhniki.index';
+            $manufacturerQuery = $roofRackCatalog ? RoofRackManufacturer::query() : AutoBoxManufacturer::query();
+            $manufacturerQuery->active()->whereRaw('LOWER(name) = ?', [mb_strtolower($mapping['manufacturer'])]);
+
+            if ($mapping['catalog_if_empty'] ?? false) {
+                $products = $roofRackCatalog ? 'roofRackProducts.product' : 'autoBoxProducts.product';
+                $manufacturer = $manufacturerQuery->whereHas($products, fn ($query) => $query->active())->first();
+                if (! $manufacturer) {
+                    return redirect()->route($mapping['route']);
+                }
+            } else {
+                $manufacturer = $manufacturerQuery->firstOrFail();
+            }
+
             $parameters['manufacturer'] = [$manufacturer->id];
         }
 
