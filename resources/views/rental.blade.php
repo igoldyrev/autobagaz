@@ -55,3 +55,9 @@
         @else<p class="text">Приём заявок на прокат временно отключён.</p>@endif
     </section>
 @endsection
+
+@if($service->is_available)
+    @push('scripts')
+        <script src="{{ asset('js/rental.js') }}?v={{ filemtime(public_path('js/rental.js')) }}" defer></script>
+    @endpush
+@endif

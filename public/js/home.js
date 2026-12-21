@@ -54,7 +54,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    updateCatalogSidebar();
     catalogSidebarViewport.addEventListener('change', updateCatalogSidebar);
 
     const tabletFiltersViewport = window.matchMedia('(max-width: 820px)');

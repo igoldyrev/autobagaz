@@ -90,6 +90,22 @@ class RentalWorkflowTest extends TestCase
         $this->assertNotSame($payload['submission_token'], session('rental_submission_token'));
     }
 
+    public function test_pickup_and_return_on_the_same_date_cost_one_day(): void
+    {
+        $day = now(config('app.display_timezone'))->addDay()->toDateString();
+        $payload = $this->payload(['starts_on' => $day, 'ends_on' => $day, 'quantity' => 1]);
+
+        $this->withSession(['rental_submission_token' => $payload['submission_token']])
+            ->post('/prokat', $payload)
+            ->assertRedirect('/prokat#rental-success')
+            ->assertSessionHasNoErrors();
+
+        $rental = RentalRequest::query()->sole();
+        $this->assertSame($day, $rental->starts_on->toDateString());
+        $this->assertSame($day, $rental->ends_on->toDateString());
+        $this->assertSame($rental->daily_price, $rental->rental_total);
+    }
+
     public function test_rental_goal_only_appears_once_for_a_new_request(): void
     {
         config(['services.yandex_metrika.counter_id' => 123]);
