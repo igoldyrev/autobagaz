@@ -91,6 +91,13 @@ document.addEventListener('DOMContentLoaded', () => {
             updateFilters();
         });
 
+        filters.addEventListener('invalid', (event) => {
+            if (event.target.closest('.catalog-filter[hidden]')) {
+                expanded = true;
+                updateFilters();
+            }
+        }, true);
+
         tabletFiltersViewport.addEventListener('change', updateFilters);
         mobileFiltersViewport.addEventListener('change', updateFilters);
         updateFilters();
@@ -124,6 +131,10 @@ document.addEventListener('DOMContentLoaded', () => {
             consultation.comment.value = context.configuration ? '' : context.details || '';
             consultation.equipment_type.value = 'rack';
             modal.querySelectorAll('.callback-widget__error, .personal-data-consent__error').forEach((error) => error.hidden = true);
+            modal.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
+                field.removeAttribute('aria-invalid');
+                field.removeAttribute('aria-describedby');
+            });
         }
         consultation.vehicle_make.readOnly = consultation.vehicle_model.readOnly = Boolean(consultation.vehicle_configuration_id.value);
     };
@@ -181,7 +192,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    if (modal?.classList.contains('is-open')) document.body.classList.add('callback-widget-open');
+    if (modal?.classList.contains('is-open')) {
+        document.body.classList.add('callback-widget-open');
+        modalTrigger = [...openButtons].find((button) => (button.dataset.requestType || 'callback') === consultation.request_type.value);
+        (modal.querySelector('[aria-invalid="true"]') ?? closeButton)?.focus();
+    }
 
     document.querySelectorAll('[data-model-picker]').forEach((picker) => {
         const search = picker.querySelector('[data-model-search]');

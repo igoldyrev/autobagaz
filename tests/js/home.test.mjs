@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const script = readFileSync(new URL('../../public/js/home.js', import.meta.url), 'utf8');
 
-function callbackDialog() {
+function callbackDialog({ invalidPhone = false } = {}) {
     const listeners = {};
     const document = {
         addEventListener(type, callback) {
@@ -26,6 +26,7 @@ function callbackDialog() {
                 remove: (name) => classes.delete(name),
             },
             setAttribute(name, value) { this.attributes[name] = value; },
+            removeAttribute(name) { delete this.attributes[name]; },
             addEventListener(type, callback) { this[type] = callback; },
             getClientRects: () => [{}],
             closest: () => null,
@@ -34,18 +35,27 @@ function callbackDialog() {
     };
     const close = element();
     const name = element();
+    const phone = element();
     const submit = element();
     const honeypot = element();
     honeypot.tabIndex = -1;
     const modal = element();
+    if (invalidPhone) {
+        modal.classList.add('is-open');
+        phone.setAttribute('aria-invalid', 'true');
+        phone.setAttribute('aria-describedby', 'callback-phone-error');
+    }
     const fields = element();
     const inputs = Object.fromEntries(['request_type', 'source', 'vehicle_configuration_id', 'vehicle_make', 'vehicle_model',
         'vehicle_year', 'comment', 'equipment_type'].map((key) => [key, element()]));
-    modal.querySelector = (selector) => ({
-        form: { elements: inputs }, '[data-selection-fields]': fields, '[type="submit"]': submit,
-        'input[name="name"]': name,
-    })[selector] ?? element();
-    modal.querySelectorAll = (selector) => selector.includes('error') ? [] : [close, name, honeypot, submit];
+    const invalidFields = () => phone.attributes['aria-invalid'] ? [phone] : [];
+    modal.querySelector = (selector) => selector === '[aria-invalid="true"]'
+        ? invalidFields()[0] ?? null
+        : ({ form: { elements: inputs }, '[data-selection-fields]': fields, '[type="submit"]': submit, 'input[name="name"]': name })[selector] ?? element();
+    modal.querySelectorAll = (selector) => {
+        if (selector === '[aria-invalid="true"]') return invalidFields();
+        return selector.includes('error') ? [] : [close, name, phone, honeypot, submit];
+    };
     const trigger = element();
     const overlay = element();
     document.querySelector = (selector) => ({
@@ -61,7 +71,7 @@ function callbackDialog() {
     };
     vm.runInNewContext(script, { document, window });
     return {
-        document, modal, trigger, name, close, submit, goals, fields, inputs,
+        document, modal, trigger, name, phone, close, submit, goals, fields, inputs,
         link(href) { listeners.click({ target: { closest: () => ({ getAttribute: () => href }) } }); },
         key(key, shiftKey = false) {
             let prevented = false;
@@ -85,6 +95,19 @@ test('callback dialog keeps keyboard focus inside and Escape restores its opener
     assert.equal(page.modal.attributes['aria-hidden'], 'true');
     assert.equal(page.document.activeElement, page.trigger);
     assert.equal(page.key('Tab'), false);
+});
+
+test('callback dialog reopened after a validation error focuses the invalid field', () => {
+    const page = callbackDialog({ invalidPhone: true });
+    assert.equal(page.document.activeElement, page.phone);
+
+    page.key('Escape');
+    assert.equal(page.document.activeElement, page.trigger);
+
+    page.trigger.click();
+    assert.equal(page.document.activeElement, page.name);
+    assert.equal(page.phone.attributes['aria-invalid'], undefined);
+    assert.equal(page.phone.attributes['aria-describedby'], undefined);
 });
 
 test('only contact links and the installation trigger send their respective goals', () => {

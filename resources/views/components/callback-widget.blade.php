@@ -45,13 +45,13 @@
         @endforeach
         <div class="callback-widget__field">
             <label for="callback-name">Ваше имя</label>
-            <input id="callback-name" name="name" type="text" value="{{ $previous('name') }}" autocomplete="name" maxlength="120" required>
-            @error('name', 'callback')<p class="callback-widget__error">{{ $message }}</p>@enderror
+            <input id="callback-name" name="name" type="text" value="{{ $previous('name') }}" autocomplete="name" maxlength="120" @error('name', 'callback') aria-invalid="true" aria-describedby="callback-name-error" @enderror required>
+            @error('name', 'callback')<p class="callback-widget__error" id="callback-name-error">{{ $message }}</p>@enderror
         </div>
         <div class="callback-widget__field">
             <label for="callback-phone">Телефон</label>
-            <input id="callback-phone" name="phone" type="tel" value="{{ $previous('phone') }}" autocomplete="tel" maxlength="32" placeholder="+7 999 123-45-67" required>
-            @error('phone', 'callback')<p class="callback-widget__error">{{ $message }}</p>@enderror
+            <input id="callback-phone" name="phone" type="tel" value="{{ $previous('phone') }}" autocomplete="tel" maxlength="32" placeholder="+7 999 123-45-67" @error('phone', 'callback') aria-invalid="true" aria-describedby="callback-phone-error" @enderror required>
+            @error('phone', 'callback')<p class="callback-widget__error" id="callback-phone-error">{{ $message }}</p>@enderror
         </div>
         <div class="callback-widget__honeypot" aria-hidden="true">
             <label for="callback-website">Сайт</label>
