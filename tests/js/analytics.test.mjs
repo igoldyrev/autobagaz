@@ -147,3 +147,26 @@ test('blocked cookies fail closed without loading analytics', () => {
     assert.equal(page.scripts.length, 0);
     assert.equal(page.notice.hidden, false);
 });
+
+test('contact, installation and form goals send no personal data', () => {
+    for (const goal of ['contact_phone', 'contact_email', 'installation_booking_opened', 'callback_sent', 'vehicle_selection_sent', 'installation_request_sent', 'rental_request_sent']) {
+        const page = browser({ cookie: choice('accepted') });
+        page.goal(goal, { phone: 'secret' });
+        page.load();
+        const events = page.calls.filter((event) => event[1] === 'reachGoal');
+        assert.equal(events.length, 1);
+        assert.equal(events[0][2], goal);
+        assert.equal(events[0][3], undefined);
+    }
+});
+
+test('rental success requires previous consent and is not replayed after acceptance', () => {
+    const page = browser({ goal: 'rental_request_sent' });
+    page.click('accept');
+    page.load();
+    assert.equal(page.calls.length, 1);
+    const accepted = browser({ cookie: choice('accepted'), goal: 'rental_request_sent' });
+    accepted.load();
+    assert.equal(accepted.calls[1][2], 'rental_request_sent');
+    assert.equal(accepted.calls.length, 2);
+});

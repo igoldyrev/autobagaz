@@ -152,6 +152,11 @@ class Product extends Model
         return $this->hasOne(SkiRackProduct::class);
     }
 
+    public function scopeActiveFitmentRoofRacks(Builder $query): Builder
+    {
+        return $query->active()->where('fitment_product.status', 'active')->whereHas('roofRack');
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

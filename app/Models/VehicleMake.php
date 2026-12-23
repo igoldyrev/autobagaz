@@ -45,4 +45,9 @@ class VehicleMake extends Model
     {
         return $query->where('is_active', true);
     }
+
+    public function scopeVisibleInRoofRackCatalog(Builder $query): Builder
+    {
+        return $query->active()->whereHas('models', fn (Builder $models) => $models->visibleInRoofRackCatalog());
+    }
 }

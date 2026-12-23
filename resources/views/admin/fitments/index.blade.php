@@ -10,17 +10,20 @@
 @else
     <p class="form-description">Поиск ниже фильтрует список только по названию или стабильному коду группы. Для поиска автомобиля откройте нужную группу и нажмите «Настроить автомобили».</p>
 @endif
-<form class="toolbar" method="GET">@if ($configuration)<input type="hidden" name="vehicle_configuration_id" value="{{ $configuration->id }}">@endif<input name="search" value="{{ request('search') }}" placeholder="Код или название"><select name="verification_status"><option value="">Статус проверки: все</option>@foreach (App\Models\Fitment::VERIFICATION_STATUS_LABELS as $status => $label)<option value="{{ $status }}" @selected(request('verification_status') === $status)>{{ $label }}</option>@endforeach</select><select name="quality"><option value="">Все группы</option><option value="no_products" @selected(request('quality') === 'no_products')>Без товаров</option><option value="no_configurations" @selected(request('quality') === 'no_configurations')>Без автомобилей</option></select><button class="button button--secondary">Применить</button></form>
-<div class="table-wrap"><table class="admin-table"><thead><tr><th>Группа</th><th>Производитель</th><th>Автомобили</th><th>Товары</th><th>Статус</th><th></th></tr></thead><tbody>
+<form class="toolbar catalog-filters" method="GET">@if ($configuration)<input type="hidden" name="vehicle_configuration_id" value="{{ $configuration->id }}">@endif<input name="search" value="{{ request('search') }}" placeholder="Код или название"><select name="verification_status"><option value="">Статус проверки: все</option>@foreach (App\Models\Fitment::VERIFICATION_STATUS_LABELS as $status => $label)<option value="{{ $status }}" @selected(request('verification_status') === $status)>{{ $label }}</option>@endforeach</select><select name="quality"><option value="">Все группы</option>@if ($configuration)<option value="linked" @selected(request('quality') === 'linked')>Связанные группы</option>@endif<option value="no_products" @selected(request('quality') === 'no_products')>Без товаров</option><option value="no_configurations" @selected(request('quality') === 'no_configurations')>Без автомобилей</option></select><button class="button button--secondary">Применить</button></form>
+<div class="table-wrap processing-table-wrap"><table class="admin-table processing-table catalog-table"><thead><tr><th>Группа</th><th>Производитель</th><th>Автомобили</th><th>Товары</th><th>Статус</th><th></th></tr></thead><tbody>
 @forelse ($fitments as $fitment)
     <tr>
-        <td><strong>{{ $fitment->name }}</strong><br><code>{{ $fitment->code }}</code></td>
-        <td>{{ $fitment->manufacturer?->name ?? '—' }}</td>
-        <td><a class="text-link" href="{{ route('admin.fitments.configurations', $fitment) }}">{{ $fitment->configurations_count }}</a></td>
-        <td>{{ $fitment->products_count }}</td>
-        <td>{{ $fitment->is_active ? 'Активна' : 'Скрыта' }}</td>
-        <td>
+        <td class="catalog-wide"><strong>{{ $fitment->name }}</strong><br><code>{{ $fitment->code }}</code></td>
+        <td data-label="Производитель">{{ $fitment->manufacturer?->name ?? '—' }}</td>
+        <td data-label="Автомобили"><a class="text-link" href="{{ route('admin.fitments.configurations', $fitment) }}">{{ $fitment->configurations_count }}</a></td>
+        <td data-label="Товары">{{ $fitment->products_count }}</td>
+        <td data-label="Статус">{{ $fitment->is_active ? 'Активна' : 'Скрыта' }}</td>
+        <td class="catalog-wide catalog-actions">
             @if ($configuration)
+                @if (request('quality') === 'linked')
+                    <a class="text-link" href="{{ route('admin.fitments.edit', $fitment) }}">Изменить группу</a>
+                @endif
                 <a class="text-link" href="{{ route('admin.fitments.configurations', [$fitment, 'vehicle_configuration_id' => $configuration->id]) }}">Настроить конфигурацию</a>
             @else
                 <div class="row-actions"><a class="text-link" href="{{ route('admin.fitments.edit', $fitment) }}">Изменить</a><form method="POST" action="{{ route('admin.fitments.copy', $fitment) }}">@csrf <button class="text-link text-link--button" type="submit">Копировать</button></form></div>

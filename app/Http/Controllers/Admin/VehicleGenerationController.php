@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\VehicleGenerationRequest;
 use App\Models\VehicleGeneration;
 use App\Models\VehicleMake;
 use App\Models\VehicleModel;
+use App\Services\VehicleCatalogQuality;
 use App\Services\VehicleImageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,14 +18,16 @@ class VehicleGenerationController extends Controller
 {
     public function __construct(private readonly VehicleImageService $imageService) {}
 
-    public function index(Request $request, VehicleMake $vehicleMake, VehicleModel $vehicleModel): View
+    public function index(Request $request, VehicleCatalogQuality $quality, VehicleMake $vehicleMake, VehicleModel $vehicleModel): View
     {
         $this->ensureModel($vehicleMake, $vehicleModel);
+        $catalog = $quality->directory('generation', $request->string('status')->value(), $request->string('reason')->value());
         $vehicleGenerations = $vehicleModel->generations()->withCount('configurations')
             ->when($request->string('search')->isNotEmpty(), fn ($query) => $query->where('name', 'like', '%'.$request->string('search').'%'))
+            ->when($request->anyFilled(['status', 'reason']), fn ($query) => $query->whereIntegerInRaw('id', $catalog->keys()))
             ->paginate(30)->withQueryString();
 
-        return view('admin.vehicles.vehicle-generations.index', compact('vehicleMake', 'vehicleModel', 'vehicleGenerations'));
+        return view('admin.vehicles.vehicle-generations.index', compact('catalog', 'vehicleMake', 'vehicleModel', 'vehicleGenerations'));
     }
 
     public function create(VehicleMake $vehicleMake, VehicleModel $vehicleModel): View

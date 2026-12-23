@@ -33,11 +33,11 @@
                 <strong class="admin-nav-count" aria-label="Заявки на прокат, новых {{ $newRequests->rentals }}">{{ $newRequests->rentals }}</strong>
             @endif
         </a>
-        <a href="{{ route('admin.callback-requests.index') }}" @if (request()->routeIs('admin.callback-requests.*')) aria-current="page" @endif title="Обратные звонки">
+        <a href="{{ route('admin.callback-requests.index') }}" @if (request()->routeIs('admin.callback-requests.*')) aria-current="page" @endif title="Консультации">
             @include('admin.partials.icon', ['icon' => 'phone'])
-            <span>Обратные звонки</span>
+            <span>Консультации</span>
             @if ($newRequests->callbacks > 0)
-                <strong class="admin-nav-count" aria-label="Обратные звонки, новых {{ $newRequests->callbacks }}">{{ $newRequests->callbacks }}</strong>
+                <strong class="admin-nav-count" aria-label="Консультации, новых {{ $newRequests->callbacks }}">{{ $newRequests->callbacks }}</strong>
             @endif
         </a>
     @endif
@@ -75,6 +75,11 @@
     @endif
 
     @if (auth()->user()->isSuperAdmin())
+        <div class="admin-section-nav__heading">Продвижение</div>
+        <a href="{{ route('admin.seo.index') }}" @if (request()->routeIs('admin.seo.*')) aria-current="page" @endif title="SEO">
+            @include('admin.partials.icon', ['icon' => 'chart'])
+            <span>SEO</span>
+        </a>
         <div class="admin-section-nav__heading">Система</div>
         <a href="{{ route('admin.users.index') }}" @if (request()->routeIs('admin.users.*', 'admin.activity.*')) aria-current="page" @endif title="Пользователи">
             @include('admin.partials.icon', ['icon' => 'users'])

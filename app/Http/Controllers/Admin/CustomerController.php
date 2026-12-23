@@ -96,6 +96,11 @@ class CustomerController extends Controller
             $sources[$rental->vehicle][route('admin.rental-requests.show', $rental)] = 'Прокат №'.$rental->id;
         }
 
+        foreach ($customer->callbacks()->where('request_type', 'vehicle_selection')->latest('id')
+            ->get(['id', 'vehicle_make', 'vehicle_model', 'vehicle_year']) as $callback) {
+            $sources[$callback->vehicleLabel()][route('admin.callback-requests.show', $callback)] = 'Подбор №'.$callback->id;
+        }
+
         return $sources;
     }
 

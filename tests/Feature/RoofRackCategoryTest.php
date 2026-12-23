@@ -6,12 +6,15 @@ use App\Models\CatalogCategory;
 use App\Models\Fitment;
 use App\Models\Product;
 use App\Models\RoofRackManufacturer;
+use App\Models\User;
 use App\Models\VehicleBodyStyle;
 use App\Models\VehicleConfiguration;
 use App\Models\VehicleGeneration;
 use App\Models\VehicleMake;
 use App\Models\VehicleModel;
 use App\Models\VehicleRoofType;
+use App\Services\SitemapUrls;
+use App\Services\VehicleCatalogQuality;
 use Database\Seeders\RoofRackCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -39,8 +42,10 @@ class RoofRackCategoryTest extends TestCase
         }
     }
 
-    public function test_catalog_page_lists_all_top_level_categories(): void
+    public function test_catalog_page_lists_special_categories_and_only_populated_makes(): void
     {
+        $this->addRackForModels('audi', 'a4');
+        $this->addRackForModels('lada-vaz', 'vesta');
         $response = $this->get(route('catalog.autobagazhniki.index'));
 
         $response
@@ -53,11 +58,196 @@ class RoofRackCategoryTest extends TestCase
             ->assertSee('data-brand-search', escape: false)
             ->assertDontSee('>Категория<', escape: false);
 
-        $this->assertSame(90, substr_count($response->getContent(), 'data-category-card'));
+        $this->assertSame(5, substr_count($response->getContent(), 'data-category-card'));
+    }
+
+    public function test_empty_branches_stay_accessible_and_return_when_a_rack_is_linked(): void
+    {
+        $make = VehicleMake::query()->where('slug', 'toyota')->firstOrFail();
+        $model = $make->models()->where('slug', 'camry')->firstOrFail();
+        $configuration = $this->configurationFor($model);
+        $empty = $this->configurationFor($model);
+        $index = route('catalog.autobagazhniki.index');
+        $makeUrl = route('catalog.autobagazhniki.show', 'toyota');
+        $modelUrl = route('catalog.autobagazhniki.model.show', ['toyota', 'camry']);
+        $generationUrl = route('catalog.autobagazhniki.generation.show', ['toyota', 'camry', 'test-generation']);
+
+        $this->get($index)->assertOk()->assertDontSee($makeUrl);
+        $this->get($makeUrl)->assertOk()->assertDontSee($modelUrl);
+        $this->get($modelUrl)->assertOk()->assertDontSee($generationUrl);
+        $this->get($generationUrl)->assertOk()->assertDontSee('data-configuration-card');
+        $this->get($generationUrl.'/'.$empty->slug)->assertOk();
+        $this->getJson('/podbor-avto/configurations?model_id='.$model->id)->assertJsonFragment(['id' => $empty->id]);
+
+        $rack = $this->addRack($configuration);
+        $this->get($index)->assertSee($makeUrl);
+        $this->get($makeUrl.'?bar_type[]=other')->assertSee($modelUrl)->assertDontSee('Corolla');
+        $generations = $this->get($modelUrl)->assertSee($generationUrl)->viewData('generations');
+        $this->assertSame(1, $generations->sole()->configurations_count);
+        $this->get($generationUrl)->assertSee($generationUrl.'/'.$configuration->slug)->assertDontSee($generationUrl.'/'.$empty->slug);
+
+        $fitment = $rack->fitments()->sole();
+        $fitment->products()->updateExistingPivot($rack->id, ['status' => 'inactive']);
+        $this->get($index)->assertOk()->assertDontSee($makeUrl);
+        $fitment->products()->updateExistingPivot($rack->id, ['status' => 'active']);
+        $this->get($index)->assertOk()->assertSee($makeUrl);
+    }
+
+    public function test_disabled_links_and_inactive_descendants_cannot_keep_a_branch_visible(): void
+    {
+        $model = VehicleMake::query()->where('slug', 'audi')->firstOrFail()->models()->firstOrFail();
+        $configuration = $this->configurationFor($model);
+        $rack = $this->addRack($configuration);
+        $url = route('catalog.autobagazhniki.show', 'audi');
+
+        foreach ([$rack, $rack->fitments()->sole(), $configuration, $configuration->generation, $model] as $record) {
+            $record->update(['is_active' => false]);
+            $this->get($url)->assertOk()->assertDontSee('data-model-card')->assertDontSee($rack->name);
+            $record->update(['is_active' => true]);
+        }
+
+        $this->get($url)->assertOk()->assertSee('data-model-card')->assertSee($rack->name);
+    }
+
+    public function test_sitemap_and_robots_follow_the_last_rack_on_each_vehicle_level(): void
+    {
+        config(['seo.indexing_enabled' => true, 'seo.canonical_url' => 'https://autobagaz.ru']);
+        $make = VehicleMake::query()->where('slug', 'toyota')->firstOrFail();
+        $model = $make->models()->where('slug', 'camry')->firstOrFail();
+        $configuration = $this->configurationFor($model);
+        $other = $this->configurationFor($model);
+        $makeUrl = 'https://autobagaz.ru/autobagazhniki/toyota';
+        $modelUrl = $makeUrl.'/camry';
+        $generationUrl = $modelUrl.'/test-generation';
+        $branch = [$makeUrl, $modelUrl, $generationUrl, $generationUrl.'/'.$configuration->slug];
+        $sitemap = app(SitemapUrls::class);
+
+        $rack = $this->addRack($configuration);
+        $rack->update(['is_active' => false]);
+        $urls = $sitemap->all();
+        foreach ($branch as $url) {
+            $this->assertNotContains($url, $urls);
+            $this->get($url)->assertOk()
+                ->assertHeader('X-Robots-Tag', 'noindex, follow')
+                ->assertSee('<meta name="robots" content="noindex,follow">', false)
+                ->assertSee('rel="canonical" href="'.$url.'"', false);
+        }
+
+        $rack->update(['is_active' => true]);
+        $urls = $sitemap->all();
+        $this->assertNotContains($generationUrl.'/'.$other->slug, $urls);
+        $this->get($generationUrl.'/'.$other->slug)->assertHeader('X-Robots-Tag', 'noindex, follow');
+        $this->withCookie('vehicle_configuration_id', (string) $other->id);
+        foreach ($branch as $url) {
+            $this->assertContains($url, $urls);
+            $this->get($url.'?utm_source=test')->assertOk()
+                ->assertHeaderMissing('X-Robots-Tag')
+                ->assertSee('<meta name="robots" content="index,follow">', false)
+                ->assertSee('rel="canonical" href="'.$url.'"', false);
+        }
+
+        $this->get($modelUrl.'?sort=price')->assertHeader('X-Robots-Tag', 'noindex, follow');
+        $this->get('https://autobagaz.ru/autobagazhniki/bagazhniki-aps')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+        $this->get('https://new.autobagaz.ru/autobagazhniki/acura')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_catalog_quality_lists_primary_causes_separately_and_preserves_filters(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $make = VehicleMake::create(['name' => 'Quality Make', 'slug' => 'quality-make', 'is_active' => true]);
+        $make->catalogCategories()->attach(CatalogCategory::where('slug', 'autobagazhniki')->firstOrFail());
+        $report = route('admin.compatibility.quality', ['catalog' => 1, 'make' => $make->id]);
+        $this->get($report)->assertOk()->assertSeeText('Нет активных моделей')
+            ->assertSee(route('admin.vehicles.vehicle-models.create', $make));
+        foreach (range(1, 31) as $i) {
+            $model = $make->models()->create(['name' => 'Model '.$i, 'slug' => 'model-'.$i, 'is_active' => true]);
+        }
+        $pages = $this->get($report.'&reason=no_generations')->assertOk()->viewData('pages');
+        $this->assertSame(31, $pages->total());
+        $this->get($pages->nextPageUrl())->assertOk()->assertViewHas('pages', fn ($items) => $items->count() === 1);
+        $generation = $model->generations()->create(['name' => 'Test', 'slug' => 'test', 'is_active' => true]);
+        $this->get($report.'&reason=no_configurations')->assertOk()
+            ->assertSee(route('admin.vehicles.vehicle-configurations.create', [$make, $model, $generation]));
+        $this->get($report.'&reason=empty')->assertOk()->assertViewHas('pages', fn ($items) => $items->total() === 2);
+        $model->update(['is_active' => false]);
+        $this->get($report.'&reason=parent')->assertOk()->assertSee(route('admin.vehicles.vehicle-models.edit', [$make, $model]));
+    }
+
+    public function test_catalog_quality_tracks_a_repaired_branch_in_navigation_and_sitemap(): void
+    {
+        config(['seo.canonical_url' => 'https://autobagaz.ru', 'seo.indexing_enabled' => true]);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $make = VehicleMake::where('slug', 'toyota')->firstOrFail();
+        $model = $make->models()->where('slug', 'camry')->firstOrFail();
+        $configuration = $this->configurationFor($model);
+        $configuration->update(['verification_status' => 'needs_review']);
+        $generation = $configuration->generation;
+        $filter = ['catalog' => 1, 'make' => $make->id, 'model' => $model->id, 'level' => 'configuration', 'reason' => 'no_fitments'];
+        $report = route('admin.compatibility.quality', $filter);
+        $this->get(route('admin.compatibility.quality'))->assertOk()->assertSeeText('Наполнение каталога')
+            ->assertSee(route('admin.compatibility.quality', ['catalog' => 1, 'reason' => 'no_fitments']));
+        $this->get($report)->assertOk()->assertSee(route('admin.fitments.index', ['vehicle_configuration_id' => $configuration->id]))
+            ->assertSee('data-make="'.$make->id.'" value="'.$model->id.'"', false)
+            ->assertSee('catalog-status--hidden')
+            ->assertViewHas('pages', fn ($pages) => $pages->contains('id', $configuration->id));
+
+        $url = 'https://autobagaz.ru/autobagazhniki/toyota/camry/test-generation/'.$configuration->slug;
+        $this->assertNotContains($url, app(SitemapUrls::class)->all());
+        $this->get(route('catalog.autobagazhniki.index'))->assertDontSee(route('catalog.autobagazhniki.show', 'toyota'));
+        $rack = $this->addRack($configuration);
+        $this->assertSame(0, $rack->stock);
+        $this->get($report)->assertOk()->assertViewHas('pages', fn ($pages) => ! $pages->contains('id', $configuration->id));
+        $this->assertContains($url, app(SitemapUrls::class)->all());
+        $this->get(route('catalog.autobagazhniki.index'))->assertSee(route('catalog.autobagazhniki.show', 'toyota'));
+
+        $this->configurationFor($model);
+        $this->get(route('admin.vehicles.vehicle-generations.index', [$make, $model, 'reason' => 'partial']))
+            ->assertOk()->assertSeeText('1 из 2')->assertSee(route('admin.vehicles.vehicle-configurations.index', [$make, $model, $generation, 'status' => 'hidden']));
+        $linked = route('admin.fitments.index', ['vehicle_configuration_id' => $configuration->id, 'quality' => 'linked']);
+        $this->get(route('admin.vehicles.vehicle-configurations.index', [$make, $model, $generation, 'status' => 'visible']))
+            ->assertOk()->assertSee($linked)->assertSee('catalog-status--visible')
+            ->assertSeeText('Требует проверки')->assertDontSeeText('needs_review')
+            ->assertViewHas('vehicleConfigurations', fn ($items) => $items->total() === 1);
+        $this->get($linked)->assertOk()->assertSee(route('admin.fitments.edit', $rack->fitments()->sole()))
+            ->assertViewHas('fitments', fn ($items) => $items->total() === 1);
+    }
+
+    public function test_catalog_quality_distinguishes_excluded_branches_and_counts_only_distinct_active_racks(): void
+    {
+        $make = VehicleMake::where('slug', 'toyota')->firstOrFail();
+        $model = $make->models()->where('slug', 'camry')->firstOrFail();
+        $configuration = $this->configurationFor($model);
+        $quality = app(VehicleCatalogQuality::class);
+        $row = fn () => $quality->levels()['configuration'][$configuration->id];
+        $universal = Product::create(['name' => 'Автобокс', 'slug' => 'box-test', 'price' => 100, 'stock' => 1, 'is_active' => true]);
+        $this->attachFitment($universal, [$configuration]);
+        $group = $universal->fitments()->sole();
+        $this->assertSame('no_racks', $row()->reason);
+        $group->update(['is_active' => false]);
+        $this->assertSame('inactive_fitments', $row()->reason);
+        $rack = $this->addRack($configuration);
+        $link = $rack->fitments()->sole();
+        $link->products()->updateExistingPivot($rack->id, ['status' => 'inactive']);
+        $this->assertSame('no_racks', $row()->reason);
+        $link->products()->updateExistingPivot($rack->id, ['status' => 'active']);
+        $group->update(['is_active' => true]);
+        $group->products()->attach($rack, ['status' => 'active']);
+        $this->assertSame(1, $row()->count);
+        $rack->update(['is_active' => false]);
+        $this->assertSame('no_racks', $row()->reason);
+        $rack->update(['is_active' => true]);
+        $model->update(['is_active' => false]);
+        $this->assertSame('disabled', $quality->levels()['model'][$model->id]->reason);
+        $this->assertSame('parent', $row()->reason);
+        $this->assertSame('excluded', $row()->status);
+        $model->update(['is_active' => true]);
+        $make->catalogCategories()->detach();
+        $this->assertSame('outside', $row()->reason);
     }
 
     public function test_brand_logos_use_small_variants_and_keep_noscript_fallback(): void
     {
+        $this->addRackForModels('audi', 'a4');
         $audi = VehicleMake::query()->where('slug', 'audi')->firstOrFail();
         $response = $this->get(route('catalog.autobagazhniki.index'))->assertOk();
         $thumbnail = 'images/catalog/autobagazhniki/brands/thumbnails/'.pathinfo($audi->image_path, PATHINFO_FILENAME).'.webp';
@@ -72,6 +262,8 @@ class RoofRackCategoryTest extends TestCase
 
     public function test_vehicle_makes_are_alphabetical_regardless_of_pivot_sort_order(): void
     {
+        $this->addRackForModels('audi', 'a4');
+        $this->addRackForModels('zeekr');
         $root = CatalogCategory::query()->where('slug', 'autobagazhniki')->firstOrFail();
         $audi = VehicleMake::query()->where('slug', 'audi')->firstOrFail();
         $zeekr = VehicleMake::query()->where('slug', 'zeekr')->firstOrFail();
@@ -80,11 +272,8 @@ class RoofRackCategoryTest extends TestCase
 
         $response = $this->get(route('catalog.autobagazhniki.index'))->assertOk();
         $makes = $response->viewData('categories')->filter(fn ($category) => $category instanceof VehicleMake);
-        $expected = $root->vehicleMakes()->active()->pluck('name')->all();
-        natcasesort($expected);
-
-        $this->assertSame(array_values($expected), $makes->pluck('name')->values()->all());
-        $response->assertSeeInOrder(['data-brand-name="brilliance"', 'data-brand-name="byd"'], escape: false);
+        $this->assertSame([$audi->name, $zeekr->name], $makes->pluck('name')->values()->all());
+        $response->assertSeeInOrder(['data-brand-name="audi"', 'data-brand-name="zeekr"'], escape: false);
     }
 
     public function test_catalog_without_a_vehicle_lists_paginated_roof_racks_and_preserves_filters(): void
@@ -131,6 +320,7 @@ class RoofRackCategoryTest extends TestCase
 
     public function test_audi_category_page_lists_models(): void
     {
+        $this->addRackForModels('audi', 'a4', '80-90');
         $this->get(route('catalog.autobagazhniki.show', 'audi'))
             ->assertOk()
             ->assertSee('Багажники для автомобилей Audi')
@@ -146,6 +336,7 @@ class RoofRackCategoryTest extends TestCase
 
     public function test_vehicle_make_page_has_a_searchable_collapsed_model_list(): void
     {
+        $this->addRackForModels('toyota', 'camry', 'rav-4');
         $this->get(route('catalog.autobagazhniki.show', 'toyota'))
             ->assertOk()
             ->assertSee('data-model-search', escape: false)
@@ -154,6 +345,27 @@ class RoofRackCategoryTest extends TestCase
             ->assertSee('data-model-name="camry"', escape: false)
             ->assertSee('Camry')
             ->assertSee('RAV 4');
+    }
+
+    public function test_popular_model_links_follow_active_rack_connections(): void
+    {
+        $make = VehicleMake::whereSlug('toyota')->firstOrFail();
+        $camry = $make->models()->whereSlug('camry')->firstOrFail();
+        $rack = $this->addRack($this->configurationFor($camry));
+        $this->addRackForModels('toyota', 'rav-4');
+        $group = $rack->fitments()->sole();
+        $url = route('catalog.autobagazhniki.show', $make->slug);
+
+        foreach (['active', 'inactive', 'active'] as $status) {
+            $group->products()->updateExistingPivot($rack->id, ['status' => $status]);
+            $page = $this->get($url)->assertOk()->assertSee('model-picker__popular');
+            $expected = $status === 'active' ? ['camry', 'rav-4'] : ['rav-4'];
+            $this->assertEqualsCanonicalizing($expected, $page->viewData('popularModels')->pluck('slug')->all());
+            foreach (['camry', 'rav-4'] as $slug) {
+                $link = route('catalog.autobagazhniki.model.show', [$make->slug, $slug]);
+                $this->assertSame(in_array($slug, $expected, true) ? 2 : 0, substr_count($page->getContent(), 'href="'.$link.'"'));
+            }
+        }
     }
 
     public function test_special_category_without_models_is_available(): void
@@ -169,7 +381,7 @@ class RoofRackCategoryTest extends TestCase
         $this->get(route('catalog.autobagazhniki.model.show', ['audi', 'a4']))
             ->assertOk()
             ->assertSee('Багажники для Audi A4')
-            ->assertSee('Нет записей');
+            ->assertSee('Заказать индивидуальный подбор');
 
         $this->get(route('catalog.autobagazhniki.model.show', ['audi', 'unknown']))
             ->assertNotFound();
@@ -177,14 +389,6 @@ class RoofRackCategoryTest extends TestCase
 
     public function test_model_page_lists_generations_with_local_images(): void
     {
-        $response = $this->get(route('catalog.autobagazhniki.model.show', ['lada-vaz', 'vesta']));
-
-        $response
-            ->assertOk()
-            ->assertSee('2015')
-            ->assertDontSee('vehicle-fitment-meta', escape: false)
-            ->assertSee('data-generation-card', escape: false);
-
         $vesta = VehicleModel::query()
             ->whereHas('make', fn ($query) => $query->where('slug', 'lada-vaz'))
             ->where('slug', 'vesta')
@@ -193,6 +397,15 @@ class RoofRackCategoryTest extends TestCase
         $this->assertGreaterThanOrEqual(1, $vesta->generations()->count());
 
         $generation = $vesta->generations()->firstOrFail();
+        $this->addRack($generation->configurations()->firstOrFail());
+        $response = $this->get(route('catalog.autobagazhniki.model.show', ['lada-vaz', 'vesta']));
+
+        $response
+            ->assertOk()
+            ->assertSee('2015')
+            ->assertDontSee('vehicle-fitment-meta', escape: false)
+            ->assertSee('data-generation-card', escape: false);
+
         $response->assertSee(route('catalog.autobagazhniki.generation.show', [
             'lada-vaz',
             'vesta',
@@ -230,6 +443,8 @@ class RoofRackCategoryTest extends TestCase
             $sedanConfiguration->slug,
         ]))
             ->assertOk()
+            ->assertSee('<title>Багажники на крышу Lada (ВАЗ) Vesta ', false)
+            ->assertDontSee('Vesta Vesta')
             ->assertSee($sedanConfiguration->display_name)
             ->assertSee('Кузов')
             ->assertSee('Годы выпуска')
@@ -299,6 +514,7 @@ class RoofRackCategoryTest extends TestCase
             ->bodyStyle
             ->name);
 
+        $this->addRack($prioraConfigurations->firstOrFail());
         $response = $this->get(route('catalog.autobagazhniki.model.show', ['lada-vaz', 'priora']));
 
         $response->assertOk()->assertSee('data-generation-card', escape: false);
@@ -306,6 +522,7 @@ class RoofRackCategoryTest extends TestCase
 
     public function test_models_are_available_for_other_vehicle_makes(): void
     {
+        $this->addRackForModels('toyota', 'camry');
         $response = $this->get(route('catalog.autobagazhniki.show', 'toyota'));
 
         $response
@@ -314,7 +531,7 @@ class RoofRackCategoryTest extends TestCase
             ->assertSee('Camry')
             ->assertSee(route('catalog.autobagazhniki.model.show', ['toyota', 'camry']));
 
-        $this->assertSame(58, substr_count($response->getContent(), 'data-model-card'));
+        $this->assertSame(1, substr_count($response->getContent(), 'data-model-card'));
     }
 
     public function test_model_products_can_be_filtered_by_common_and_roof_rack_fields(): void
@@ -469,6 +686,21 @@ class RoofRackCategoryTest extends TestCase
         foreach ($categories->where('image_path', '!=', $placeholder) as $category) {
             $this->assertFileExists(public_path($category->image_path));
         }
+    }
+
+    private function addRackForModels(string $makeSlug, string ...$modelSlugs): void
+    {
+        $make = VehicleMake::query()->where('slug', $makeSlug)->firstOrFail();
+        $models = $modelSlugs ? $make->models()->whereIn('slug', $modelSlugs)->get() : $make->models()->limit(1)->get();
+        $this->addRack(...$models->map(fn (VehicleModel $model) => $this->configurationFor($model)));
+    }
+
+    private function addRack(VehicleConfiguration ...$configurations): Product
+    {
+        $product = $this->createRoofRackProduct('Багажник под заказ', 'rack-'.$configurations[0]->id, 5000, 'Inter', 0, 75, 'Аэро', 120);
+        $this->attachFitment($product, $configurations);
+
+        return $product;
     }
 
     private function createRoofRackProduct(

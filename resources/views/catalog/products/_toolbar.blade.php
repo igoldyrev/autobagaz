@@ -49,22 +49,17 @@
 @endphp
 
 <div class="catalog-toolbar">
-    <p class="catalog-products-results__count" aria-label="Найдено товаров: {{ $count }}">Найдено: {{ $count }} товаров</p>
-    <form class="catalog-toolbar__sort" method="get" action="{{ url()->current() }}">
-        @foreach (request()->except(['sort', 'page']) as $name => $value)
-            @foreach (is_array($value) ? $value : [$value] as $item)
-                <input type="hidden" name="{{ $name }}{{ is_array($value) ? '[]' : '' }}" value="{{ $item }}">
-            @endforeach
-        @endforeach
+    <p class="catalog-products-results__count">Найдено товаров: {{ $count }}</p>
+    <div class="catalog-toolbar__sort">
         <label for="catalog-sort">Сортировать:</label>
-        <select id="catalog-sort" name="sort" onchange="this.form.submit()">
+        <select id="catalog-sort" name="sort" form="catalog-product-filters" onchange="this.form.requestSubmit()">
             <option value="popular" @selected($filters['sort'] === 'popular')>Популярные</option>
             <option value="price_asc" @selected($filters['sort'] === 'price_asc')>Сначала дешевле</option>
             <option value="price_desc" @selected($filters['sort'] === 'price_desc')>Сначала дороже</option>
             <option value="in_stock" @selected($filters['sort'] === 'in_stock')>Сначала в наличии</option>
         </select>
-        <button type="submit">Применить</button>
-    </form>
+        <button type="submit" form="catalog-product-filters">Применить</button>
+    </div>
 </div>
 
 @if ($chips)

@@ -31,6 +31,9 @@ class CustomerHistory
                 ->select('customer_id', 'id', 'created_at', 'archived_at', 'status', 'assignee_id')
                 ->addSelect('first_response_at', 'response_due_at')
                 ->selectRaw('? as kind', [$type])
+                ->selectRaw($model === CallbackRequest::class
+                    ? 'request_type, vehicle_make, vehicle_model, vehicle_year'
+                    : 'null as request_type, null as vehicle_make, null as vehicle_model, null as vehicle_year')
                 ->selectRaw($order
                     ? "customer_name as name, number, email, total, payment_status, case when status = 'completed' and payment_status = 'paid' then paid_amount else 0 end as spent"
                     : 'name, null as number, null as email, null as total, null as payment_status, 0 as spent');
@@ -87,6 +90,9 @@ class CustomerHistory
     public function describe(object $record): object
     {
         [$model, $label, $route] = self::TYPES[$record->kind];
+        if ($model === CallbackRequest::class) {
+            $label = CallbackRequest::TYPES[$record->request_type];
+        }
         $record->date = Carbon::parse($record->event_at ?? $record->created_at)->timezone(config('app.display_timezone'))->format('d.m.Y H:i');
         $record->label = $label.' №'.($record->number ?? $record->id);
         $record->url = route($route, $record->id);

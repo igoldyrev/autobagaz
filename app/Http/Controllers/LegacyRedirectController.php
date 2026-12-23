@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\AutoBoxManufacturer;
 use App\Models\CatalogCategory;
+use App\Models\Product;
+use App\Models\RoofRackManufacturer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -16,8 +18,24 @@ class LegacyRedirectController extends Controller
         $parameters = $mapping['parameters'] ?? [];
 
         if (isset($mapping['manufacturer'])) {
-            $manufacturer = AutoBoxManufacturer::query()->active()
-                ->whereRaw('LOWER(name) = ?', [mb_strtolower($mapping['manufacturer'])])->firstOrFail();
+            $roofRackCatalog = $mapping['route'] === 'catalog.autobagazhniki.index';
+            $manufacturerQuery = $roofRackCatalog ? RoofRackManufacturer::query() : AutoBoxManufacturer::query();
+            $manufacturer = $manufacturerQuery->active()
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($mapping['manufacturer'])])->first();
+
+            if (! $manufacturer) {
+                abort_unless($mapping['catalog_if_missing'] ?? false, 404);
+
+                return redirect()->route($mapping['route']);
+            }
+
+            if ($mapping['catalog_if_empty'] ?? false) {
+                $products = $roofRackCatalog ? $manufacturer->roofRackProducts() : $manufacturer->autoBoxProducts();
+                if (! $products->whereHas('product', fn ($query) => $query->active())->exists()) {
+                    return redirect()->route($mapping['route']);
+                }
+            }
+
             $parameters['manufacturer'] = [$manufacturer->id];
         }
 
@@ -25,6 +43,10 @@ class LegacyRedirectController extends Controller
             CatalogCategory::query()->active()->where('slug', $parameters['category'])
                 ->whereHas('parent', fn ($query) => $query->active()->where('slug', 'autobagazhniki'))
                 ->firstOrFail();
+        }
+
+        if ($mapping['route'] === 'products.show') {
+            abort_unless(Product::query()->active()->where('slug', $parameters['product'])->exists(), 404);
         }
 
         return redirect()->route($mapping['route'], $parameters, 301);

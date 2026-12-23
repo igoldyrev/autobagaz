@@ -35,10 +35,10 @@ class SitemapUrls
                 $add('catalog.autobagazhniki.show', [$category->slug]);
             }
 
-            $makes = $root->vehicleMakes()->active()->with([
-                'models' => fn ($query) => $query->active(),
-                'models.generations' => fn ($query) => $query->active(),
-                'models.generations.configurations' => fn ($query) => $query->active(),
+            $makes = $root->vehicleMakes()->visibleInRoofRackCatalog()->with([
+                'models' => fn ($query) => $query->visibleInRoofRackCatalog(),
+                'models.generations' => fn ($query) => $query->visibleInRoofRackCatalog(),
+                'models.generations.configurations' => fn ($query) => $query->visibleInRoofRackCatalog(),
             ])->get();
 
             foreach ($makes as $make) {

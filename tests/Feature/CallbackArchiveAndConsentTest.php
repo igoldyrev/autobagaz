@@ -158,7 +158,7 @@ class CallbackArchiveAndConsentTest extends TestCase
     public function test_published_documents_and_callback_form_describe_contact_removal(): void
     {
         $this->get(route('home'))->assertOk()->assertSee('id="callback-consent"', false);
-        $this->get(route('personal-data-consent'))->assertOk()->assertSee('2026-10-22')
+        $this->get(route('personal-data-consent'))->assertOk()->assertSee(PersonalDataConsent::VERSION)->assertSee('подбор оборудования')
             ->assertSee('Архив контактных данных не формируется.')
             ->assertSee('autobagaz@yandex.ru');
         $this->get(route('privacy-policy'))->assertOk()

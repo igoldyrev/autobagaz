@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\CatalogCategory;
+use App\Models\Fitment;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\VehicleConfiguration;
+use App\Models\VehicleGeneration;
 use App\Models\VehicleMake;
 use App\Services\SitemapUrls;
 use App\Support\Seo;
@@ -21,6 +23,43 @@ class SeoTest extends TestCase
     {
         parent::setUp();
         config(['seo.indexing_enabled' => true, 'seo.canonical_url' => 'https://autobagaz.ru']);
+    }
+
+    public function test_vehicle_labels_keep_distinct_variants_without_repeating_names_or_years(): void
+    {
+        $seo = app(Seo::class);
+        $this->assertSame('Audi A6 (C7)', $seo->vehicleName('Audi', 'A6', 'Audi A6 (C7)'));
+        $this->assertSame('Audi A3 Sportback', $seo->vehicleName('Audi', 'A3', 'А3 Sportback'));
+        $this->assertSame('Lada Vesta SW Cross', $seo->vehicleName('Lada', 'Vesta', 'vesta SW Cross'));
+        $this->assertSame('Mini Cooper', $seo->vehicleName('Mini', 'Mini Cooper', 'Cooper'));
+        $this->assertSame('Voyah Dream 2021', $seo->vehicleName('Voyah', 'Dream', 'Dream 2021'));
+        $this->assertSame('Nissan Cube/Cube Cubic', $seo->vehicleName('Nissan', 'Cube', 'Cube/Cube Cubic'));
+        $this->assertSame('Lada Vesta Седан с 2015 года', $seo->vehicleName('Lada', 'Vesta', 'Vesta Седан с 2015-нв'));
+        $this->assertSame('Audi A4 1999–2001', $seo->vehicleName('Audi', 'A4', '1999-2001'));
+        $this->assertSame('Kia Rio 2011–н.в.', $seo->vehicleName('Kia', 'Rio', '2011-нв'));
+        $this->assertSame('Mazda 3 2014', $seo->vehicleName('Mazda', '3', '2014'));
+        $this->assertSame('BMW X1 X10', $seo->vehicleName('BMW', 'X1', 'X10'));
+
+        $generation = new VehicleGeneration(['name' => 'III Prime 2018–2020', 'year_from' => 2018, 'year_to' => 2020]);
+        $this->assertSame('III Prime 2018–2020', $generation->catalog_label);
+        $generation->name = 'III Prime';
+        $this->assertSame('III Prime 2018–2020', $generation->catalog_label);
+    }
+
+    public function test_product_meta_description_uses_variant_facts_and_respects_editor_text(): void
+    {
+        $product = Product::query()->create([
+            'name' => 'Бокс "S" & Plus', 'slug' => 'seo-box', 'price' => 100, 'stock' => 0,
+            'description' => '<b>Описание серии</b>', 'is_active' => true,
+        ]);
+        $url = route('products.show', $product);
+        $this->get($url)->assertOk()->assertSee('<meta name="description" content="Описание серии">', false);
+
+        $product->autoBox()->create(['volume_l' => 380, 'load_capacity_kg' => 65.5]);
+        $this->get($url)->assertOk()
+            ->assertSee('<meta name="description" content="Бокс &quot;S&quot; &amp; Plus. Объём 380 л. Грузоподъёмность 65,5 кг.">', false);
+        $product->update(['meta_description' => 'Описание редактора']);
+        $this->get($url)->assertOk()->assertSee('<meta name="description" content="Описание редактора">', false);
     }
 
     public function test_public_page_uses_the_main_domain_and_removes_tracking_from_canonical(): void
@@ -127,7 +166,7 @@ class SeoTest extends TestCase
         }
 
         $this->assertContains('https://autobagaz.ru/products/'.$active->slug, $urls);
-        $this->assertContains($makeUrl, $urls);
+        $this->assertNotContains($makeUrl, $urls);
         $this->assertContains('https://autobagaz.ru/', $urls);
         $this->assertContains('https://autobagaz.ru/autobagazhniki', $urls);
         $this->assertCount(count(array_unique($urls)), $urls);
@@ -145,6 +184,12 @@ class SeoTest extends TestCase
                 ->whereHas('vehicleModel', fn ($query) => $query->active()
                     ->whereHas('make', fn ($query) => $query->active()->whereHas('catalogCategories', fn ($query) => $query->where('slug', 'autobagazhniki')))))
             ->with('generation.vehicleModel.make')->firstOrFail();
+        $rack = Product::query()->create(['name' => 'Багажник', 'slug' => 'seo-rack', 'price' => 100, 'stock' => 0, 'is_active' => true]);
+        $rack->roofRack()->create([]);
+        $fitment = Fitment::query()->create(['code' => 'SEO', 'name' => 'SEO', 'is_active' => true]);
+        $fitment->products()->attach($rack, ['status' => 'active']);
+        $fitment->configurations()->attach($configuration);
+
         $generation = $configuration->generation;
         $model = $generation->vehicleModel;
         $parameters = [$model->make->slug, $model->slug, $generation->slug];
@@ -159,7 +204,9 @@ class SeoTest extends TestCase
         $urls = $sitemap->all();
         $this->assertNotContains($configurationUrl, $urls);
         $this->assertNotContains($generationUrl, $urls);
-        $this->assertContains($modelUrl, $urls);
+        $this->assertNotContains($modelUrl, $urls);
+        $generation->update(['is_active' => true]);
+        $this->assertContains($modelUrl, $sitemap->all());
         $model->update(['is_active' => false]);
         $this->assertNotContains($modelUrl, $sitemap->all());
     }

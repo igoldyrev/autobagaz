@@ -3,6 +3,14 @@
         <label class="field processing-filters__search"><span>{{ $searchLabel ?? 'Поиск заказа' }}</span><input type="search" name="search" value="{{ request('search') }}" maxlength="120" placeholder="{{ $searchPlaceholder ?? 'Номер, телефон или email' }}"></label>
         @error('search')<p class="field__error">{{ $message }}</p>@enderror
     @endif
+    @isset($requestTypes)
+        <label class="field"><span>Тип обращения</span><select name="request_type">
+            <option value="">Все типы</option>
+            @foreach ($requestTypes as $key => $label)
+                <option value="{{ $key }}" @selected(request('request_type') === $key)>{{ $label }}</option>
+            @endforeach
+        </select></label>
+    @endisset
     <label class="field"><span>Статус</span><select name="status">
         <option value="">Все статусы</option>
         @foreach ($statusLabels as $value => $label)

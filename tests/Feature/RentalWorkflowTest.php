@@ -90,12 +90,41 @@ class RentalWorkflowTest extends TestCase
         $this->assertNotSame($payload['submission_token'], session('rental_submission_token'));
     }
 
+    public function test_pickup_and_return_on_the_same_date_cost_one_day(): void
+    {
+        $day = now(config('app.display_timezone'))->addDay()->toDateString();
+        $payload = $this->payload(['starts_on' => $day, 'ends_on' => $day, 'quantity' => 1]);
+
+        $this->withSession(['rental_submission_token' => $payload['submission_token']])
+            ->post('/prokat', $payload)
+            ->assertRedirect('/prokat#rental-success')
+            ->assertSessionHasNoErrors();
+
+        $rental = RentalRequest::query()->sole();
+        $this->assertSame($day, $rental->starts_on->toDateString());
+        $this->assertSame($day, $rental->ends_on->toDateString());
+        $this->assertSame($rental->daily_price, $rental->rental_total);
+    }
+
+    public function test_rental_goal_only_appears_once_for_a_new_request(): void
+    {
+        config(['services.yandex_metrika.counter_id' => 123]);
+        $this->get('/prokat')->assertDontSee('rental_request_sent');
+        $payload = $this->payload(['submission_token' => session('rental_submission_token')]);
+        $this->post('/prokat', $payload)->assertSessionHas('metrika_goal', 'rental_request_sent');
+        $this->get('/prokat')->assertSee('"goal":"rental_request_sent"', false);
+        $this->get('/prokat')->assertDontSee('rental_request_sent');
+
+        $this->withSession(['rental_submission_token' => $payload['submission_token']])
+            ->post('/prokat', $payload)->assertSessionMissing('metrika_goal');
+    }
+
     public function test_public_validation_rejects_bad_dates_consent_spam_and_forged_token(): void
     {
         $payload = $this->payload();
         $this->withSession(['rental_submission_token' => $payload['submission_token']]);
         foreach ([['ends_on' => '2020-01-01'], ['personal_data_consent' => 0], ['website' => 'spam'], ['group' => 8], ['quantity' => 0], ['consent_version' => 'old']] as $invalid) {
-            $this->post('/prokat', [...$payload, ...$invalid])->assertSessionHasErrors();
+            $this->post('/prokat', [...$payload, ...$invalid])->assertSessionHasErrors()->assertSessionMissing('metrika_goal');
         }
         $this->post('/prokat', [...$payload, 'submission_token' => (string) Str::uuid()])->assertStatus(419);
         $this->assertDatabaseCount('rental_requests', 0);

@@ -50,11 +50,7 @@
         <title>Купить багажники и автобоксы на крышу автомобиля в Перми | autobagaz.ru</title>
 
         <link rel="icon" href="{{ asset('favicon.ico') }}">
-        <link rel="stylesheet" href="{{ asset('css/autobagaz.css') }}">
-        <link rel="stylesheet" href="{{ asset('src/fa/css/font-awesome.min.css') }}">
-        <link rel="stylesheet" href="{{ asset('css/home.css') }}?v={{ filemtime(public_path('css/home.css')) }}">
-        <link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
-        <link rel="stylesheet" href="{{ asset('css/admin-toolbar.css') }}">
+        <x-storefront-styles />
         <x-metrika />
         <x-storefront-noscript />
     </head>
@@ -113,19 +109,11 @@
         </header>
 
         <div class="wrapper wrapper--with-categories">
-            <aside class="catalog-sidebar" aria-label="Навигация по каталогу">
-                <details class="catalog-sidebar__section" data-catalog-sidebar-section open>
-                    <summary>☰ Категории</summary>
-                    <nav class="catalog-sidebar__categories" aria-label="Категории каталога">
-                        @foreach ($catalog as $category)
-                            <a
-                                href="{{ $category['url'] }}"
-                                class="left-nav__link"
-                            >{{ $category['title'] }}</a>
-                        @endforeach
-                    </nav>
-                </details>
-            </aside>
+            <x-catalog-sidebar>
+                @foreach ($catalog as $category)
+                    <a href="{{ $category['url'] }}" class="left-nav__link">{{ $category['title'] }}</a>
+                @endforeach
+            </x-catalog-sidebar>
 
             <main class="wrapper__content">
                 <section class="home-section home-section--hero" aria-label="Подбор оборудования">
@@ -156,15 +144,15 @@
                 <section class="home-section" aria-labelledby="vehicle-products-title">
                     <h2 class="title title-h2" id="vehicle-products-title">Популярные товары для вашего автомобиля</h2>
                     @if ($selectedVehicle && $homeProducts->isNotEmpty())
-                        <p class="vehicle-products__lead">Подходит для {{ $selectedVehicle->labelForYear($selectedVehicleYear) }}</p>
+                        <p class="vehicle-products__lead">Оборудование для {{ $selectedVehicle->labelForYear($selectedVehicleYear) }}</p>
                         @include('catalog.products._grid', ['products' => $homeProducts])
-                        <a class="link-green" href="{{ route('catalog.vehicle-fitment.index', array_filter(['vehicle_configuration_id' => $selectedVehicle->id, 'vehicle_year' => $selectedVehicleYear])) }}">Все подходящие товары</a>
+                        <a class="link-green" href="{{ route('catalog.vehicle-fitment.index', array_filter(['vehicle_configuration_id' => $selectedVehicle->id, 'vehicle_year' => $selectedVehicleYear])) }}">Все варианты оборудования</a>
                     @elseif ($selectedVehicle)
                         <div class="records-placeholder records-placeholder--list"><p>Для выбранного автомобиля пока нет подтверждённо совместимых товаров.</p></div>
                     @else
                         <div class="vehicle-products-empty">
                             <span class="vehicle-products-empty__icon" aria-hidden="true"><i class="fa fa-car"></i></span>
-                            <div><p>Выберите автомобиль в форме выше — покажем багажники, боксы и крепления, которые точно подойдут.</p><a class="vehicle-products-empty__link" href="#vehicle-picker">Начать подбор</a></div>
+                            <div><p>Выберите автомобиль в форме выше — покажем багажники, боксы и крепления.</p><a class="vehicle-products-empty__link" href="#vehicle-picker">Начать подбор</a></div>
                         </div>
                     @endif
                 </section>

@@ -189,6 +189,8 @@
 }
 
 .callback-widget-open { overflow: hidden; }
+.selection-link { padding: 8px 0; border: 0; background: transparent; color: #28643a; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.vehicle-picker [hidden] { display: none; }
 .callback-widget__overlay { position: fixed; z-index: 40; inset: 0; display: none; background: rgb(10 42 10 / 55%); }
 .callback-widget__overlay.is-open { display: block; }
 .callback-widget { box-sizing: border-box; position: fixed; z-index: 41; top: 50%; left: 50%; display: none; width: min(100% - 32px, 460px); padding: 30px; border-radius: 14px; background: #fff; box-shadow: 0 24px 60px rgb(0 0 0 / 25%); transform: translate(-50%, -50%); }
@@ -200,7 +202,23 @@
 .callback-widget__form, .callback-widget__field { display: grid; gap: 7px; }
 .callback-widget__form { gap: 16px; }
 .callback-widget__field label { color: #263526; font-size: 14px; font-weight: 700; }
-.callback-widget__field input { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #c8d0c8; border-radius: 6px; color: #262626; font: inherit; }
+.callback-widget [data-selection-fields] { min-width: 0; margin: 0; padding: 0; border: 0; }
+.callback-widget [data-selection-fields]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px 12px; }
+.callback-widget [data-vehicle-summary], .callback-widget__wide { grid-column: 1 / -1; }
+.callback-widget [data-vehicle-summary] { margin: 0; color: #42644b; font-size: 14px; }
+.callback-widget:has([data-selection-fields]:enabled) { width: min(100% - 24px, 530px); padding: 22px; }
+.callback-widget:has([data-selection-fields]:enabled) .callback-widget__lead { margin: 6px 0 14px; }
+.callback-widget:has([data-selection-fields]:enabled) .callback-widget__form { gap: 10px; }
+.callback-widget [data-selection-fields] label { min-width: 0; font-size: 14px; font-weight: 700; color: #263526; }
+.callback-widget [data-selection-fields] :is(input, select, textarea) { min-width: 0; padding: 9px; font-size: 16px; font-weight: 400; }
+.callback-widget [data-selection-fields] textarea { resize: vertical; }
+@media (max-width: 520px) {
+    .callback-widget:has([data-selection-fields]:enabled) { padding: 16px; }
+    .callback-widget:has([data-selection-fields]:enabled) .callback-widget__title { padding-right: 28px; font-size: 20px; }
+    .callback-widget:has([data-selection-fields]:enabled) .callback-widget__field { gap: 4px; }
+    .callback-widget:has([data-selection-fields]:enabled) input { padding: 9px; font-size: 16px; }
+}
+.callback-widget__field input, .callback-widget__field select, .callback-widget__field textarea { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #c8d0c8; border-radius: 6px; color: #262626; font: inherit; }
 .callback-widget__field input:focus { outline: 2px solid rgb(54 115 71 / 30%); border-color: #367347; }
 .callback-widget__submit { width: 100%; min-height: 46px; border: 0; border-radius: 7px; color: #fff; background: #367347; cursor: pointer; font: inherit; font-weight: 700; }
 .callback-widget__submit:hover { background: #0b610b; }
@@ -401,6 +419,8 @@
     position: relative;
 }
 
+.vehicle-picker--hero .vehicle-picker__status,
+.vehicle-picker--hero .selection-link,
 .vehicle-picker--hero .vehicle-picker__title,
 .vehicle-picker--hero .vehicle-picker__lead,
 .vehicle-picker--hero label {
@@ -525,6 +545,10 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
     align-items: end;
+}
+
+@media (min-width: 768px) {
+    .vehicle-picker__fields:has([data-vehicle-submit][hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .vehicle-picker__status {

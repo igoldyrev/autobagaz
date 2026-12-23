@@ -15,9 +15,9 @@ class OctoberVehicleConfigurationsTest extends TestCase
     {
         $vehicles = json_decode(file_get_contents(database_path('data/requested_vehicles_2026_10_17.json')), true, flags: JSON_THROW_ON_ERROR);
         $this->assertCount(37, $vehicles);
-        $catalog = $this->get(route('catalog.autobagazhniki.index'))->assertOk();
+        $picker = $this->get(route('catalog.vehicle-fitment.index'))->assertOk();
         foreach ($vehicles as $vehicle) {
-            $catalog->assertSee($vehicle['make_name']);
+            $picker->assertSee($vehicle['make_name']);
             $configuration = VehicleConfiguration::query()->where('source_reference', '2026-10-17:'.$vehicle['make_slug'].':'.$vehicle['model_slug'].':'.$vehicle['year_from'])->sole();
             $this->assertSame($vehicle['body_slug'], $configuration->bodyStyle->slug);
             $this->assertSame($vehicle['doors_count'], $configuration->doors_count);

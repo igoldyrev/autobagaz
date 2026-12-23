@@ -70,7 +70,7 @@ class RequestArchive
                 $archived ? 'Заявка перенесена в архив' : 'Заявка возвращена из архива',
                 $rental ? 'rental_request' : 'callback_request',
                 $locked->id,
-                ($rental ? 'Прокат №' : 'Обратный звонок №').$locked->id,
+                ($rental ? 'Прокат №' : $locked->typeLabel().' №').$locked->id,
             );
         }, 3);
     }

@@ -52,12 +52,14 @@
             <select required data-vehicle-mounting disabled><option value="">Сначала выберите кузов</option></select>
         </label>
         <input type="hidden" name="vehicle_configuration_id" value="{{ $pickerVehicle?->id }}" data-vehicle-configuration-input>
-        <input type="hidden" name="vehicle_year" value="">
+        <input type="hidden" name="vehicle_year" value="{{ $selectedVehicleYear ?? '' }}">
         @if (($redirectTo ?? null) === 'roof-racks')
             <input type="hidden" name="redirect_to" value="roof-racks">
         @endif
         <button class="vehicle-picker__submit" type="submit" data-vehicle-submit @disabled(! $pickerVehicle)>Показать подходящие товары</button>
     </div>
+    <button type="button" class="selection-link" data-callback-open data-vehicle-help
+        data-request-type="vehicle_selection" data-source="{{ request()->routeIs('home') ? 'home' : 'picker' }}">Не нашли автомобиль? Заказать индивидуальный подбор</button>
     <p class="vehicle-picker__status" data-vehicle-status aria-live="polite"></p>
     <noscript>
         <p>Для подбора без JavaScript <a href="{{ route('catalog.autobagazhniki.index') }}">выберите марку и модель автомобиля в каталоге</a> или <a href="{{ route('contacts') }}">обратитесь к менеджеру</a>.</p>

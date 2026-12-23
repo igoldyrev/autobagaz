@@ -38,6 +38,11 @@ class VehicleGeneration extends Model
         return $query->where('is_active', true);
     }
 
+    public function scopeVisibleInRoofRackCatalog(Builder $query): Builder
+    {
+        return $query->active()->whereHas('configurations', fn (Builder $configurations) => $configurations->visibleInRoofRackCatalog());
+    }
+
     public function getYearLabelAttribute(): string
     {
         if ($this->year_from && $this->year_to) {
@@ -45,6 +50,16 @@ class VehicleGeneration extends Model
         }
 
         return $this->year_from ? $this->year_from.'–н.в.' : ($this->year_to ? 'до '.$this->year_to : 'годы не указаны');
+    }
+
+    public function getCatalogLabelAttribute(): string
+    {
+        $name = trim($this->display_name);
+        if (! ($this->year_from || $this->year_to) || preg_match('/\b(?:19|20)\d{2}\b/u', $name)) {
+            return $name;
+        }
+
+        return trim($name.' '.$this->year_label);
     }
 
     public function getDisplayNameAttribute(): string

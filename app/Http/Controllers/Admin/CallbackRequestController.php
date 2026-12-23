@@ -19,9 +19,11 @@ class CallbackRequestController extends Controller
         $archived = $request->routeIs('admin.callback-requests.archive') || $request->boolean('archived');
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
+            'request_type' => ['nullable', Rule::in(array_keys(CallbackRequest::TYPES))],
             'response' => ['nullable', Rule::in(['waiting', 'overdue', 'answered'])],
         ]);
         $callbackRequests = CallbackRequest::query()->with('assignee')
+            ->when($filters['request_type'] ?? null, fn ($query, $type) => $query->where('request_type', $type))
             ->responseState($filters['response'] ?? null)
             ->contactSearch($filters['search'] ?? null)
             ->when($archived, fn ($query) => $query->whereNotNull('archived_at'), fn ($query) => $query->whereNull('archived_at'))

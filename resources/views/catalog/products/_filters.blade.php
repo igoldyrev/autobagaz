@@ -1,5 +1,5 @@
-<form class="catalog-filters {{ ($horizontal ?? false) ? 'catalog-filters--horizontal' : '' }}" method="get" action="{{ url()->current() }}">
-    <input type="hidden" name="sort" value="{{ $filters['sort'] }}">
+<form id="catalog-product-filters" class="catalog-filters {{ ($horizontal ?? false) ? 'catalog-filters--horizontal' : '' }}" method="get" action="{{ url()->current() }}">
+    @include('catalog.products._filter_vehicle')
     @if ($showAllRoofRacks ?? false)
         <input type="hidden" name="show_all" value="1">
     @endif

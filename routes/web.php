@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\RentalRequestController;
 use App\Http\Controllers\Admin\RentalServiceController;
 use App\Http\Controllers\Admin\RoofRackManufacturerController;
 use App\Http\Controllers\Admin\RoofRackProductController;
+use App\Http\Controllers\Admin\SeoDashboardController;
 use App\Http\Controllers\Admin\SkiRackManufacturerController;
 use App\Http\Controllers\Admin\SkiRackProductController;
 use App\Http\Controllers\Admin\StockController;
@@ -56,6 +57,7 @@ use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SkiRackController;
 use App\Http\Controllers\VehicleFitmentController;
 use App\Http\Controllers\YookassaRefundWebhookController;
+use Illuminate\Routing\RedirectController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -67,6 +69,8 @@ foreach (array_keys(config('legacy_urls')) as $index => $legacyPath) {
 }
 Route::get('/prokat', [RentalController::class, 'index'])->name('rental');
 Route::get('/prokat/documents/{kind}', [RentalController::class, 'document'])->name('rental.document');
+Route::get('/prokat/{legacyPath}', RedirectController::class)->where('legacyPath', '.+')
+    ->defaults('destination', '/prokat')->defaults('status', 301)->name('legacy.redirect.rental');
 Route::post('/prokat', [RentalController::class, 'store'])->middleware('throttle:10,1')->block(10, 10)->name('rental.store');
 Route::get('/ustanovka', InstallationController::class)->name('installation');
 Route::get('/akcii', PromotionController::class)->name('promotions.index');
@@ -103,6 +107,8 @@ Route::middleware(['auth', 'auth.session', 'admin', 'admin.presence', 'admin.act
     });
 
     Route::middleware('super_admin')->group(function () {
+        Route::get('seo', [SeoDashboardController::class, 'index'])->name('seo.index');
+        Route::post('seo/refresh', [SeoDashboardController::class, 'refresh'])->name('seo.refresh');
         Route::get('activity', AdminActivityController::class)->name('activity.index');
         Route::delete('users/{user}/sessions', UserSessionController::class)->name('users.sessions.destroy');
     });

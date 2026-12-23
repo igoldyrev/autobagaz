@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import vm from 'node:vm';
 
 const script = readFileSync(new URL('../../public/js/cart.js', import.meta.url), 'utf8');
@@ -40,7 +41,11 @@ function cart(stock, { fail = false, hold = false } = {}) {
     vm.runInNewContext(script, {
         document: {
             addEventListener: (_, callback) => callback(),
-            querySelector: (selector) => selector === '[data-cart-installation-price]' ? null : selector === '[data-cart-checkout]' ? checkout : ({}),
+            querySelector: (selector) => ({
+                '[data-cart-total]': {},
+                '.header__cart-count': {},
+                '[data-cart-checkout]': checkout,
+            })[selector] ?? null,
             querySelectorAll: (selector) => selector === '[data-cart-item]' ? [item] : [form],
         },
         Intl,
@@ -104,7 +109,7 @@ test('server response refreshes stock using the current input quantity', async (
 test('immediate checkout saves the current quantity before navigating', async () => {
     const page = cart(3, { hold: true });
     page.change(6);
-    const navigation = page.checkout();
+    page.checkout();
     await Promise.resolve();
     assert.equal(page.requests.length, 1);
     assert.equal(page.requests[0].method, 'POST');
@@ -112,10 +117,10 @@ test('immediate checkout saves the current quantity before navigating', async ()
     assert.equal(page.requests[0].body.quantity, 6);
     assert.deepEqual(page.navigations, []);
     assert.equal(page.input.disabled, true);
-    await page.checkout();
+    page.checkout();
     assert.equal(page.requests.length, 1);
     page.release();
-    await navigation;
+    await setImmediate();
     assert.deepEqual(page.navigations, ['/checkout']);
     page.pageshow();
     assert.equal(page.input.disabled, false);
@@ -127,7 +132,7 @@ test('checkout waits for an in-flight save and serializes the next quantity', as
     const first = page.save(3);
     await Promise.resolve();
     page.change(4);
-    const navigation = page.checkout();
+    page.checkout();
     assert.equal(page.requests.length, 1);
     page.release();
     await first;
@@ -136,19 +141,21 @@ test('checkout waits for an in-flight save and serializes the next quantity', as
     assert.equal(page.requests[1].body.quantity, 4);
     assert.deepEqual(page.navigations, []);
     page.release();
-    await navigation;
+    await setImmediate();
     assert.deepEqual(page.navigations, ['/checkout']);
 });
 
 test('failed saves and invalid quantities do not proceed to checkout', async () => {
     const page = cart(3, { fail: true });
     page.change(4);
-    await page.checkout();
+    page.checkout();
+    await setImmediate();
     assert.equal(page.reloads(), 1);
     assert.deepEqual(page.navigations, []);
     const invalid = cart(3);
     invalid.change(101);
-    await invalid.checkout();
+    invalid.checkout();
+    await setImmediate();
     assert.equal(invalid.requests.length, 0);
     assert.deepEqual(invalid.navigations, []);
 });

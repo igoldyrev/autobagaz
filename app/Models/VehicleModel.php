@@ -45,4 +45,9 @@ class VehicleModel extends Model
     {
         return $query->where('is_active', true);
     }
+
+    public function scopeVisibleInRoofRackCatalog(Builder $query): Builder
+    {
+        return $query->active()->whereHas('generations', fn (Builder $generations) => $generations->visibleInRoofRackCatalog());
+    }
 }

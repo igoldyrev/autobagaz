@@ -31,11 +31,7 @@
         <title>@yield('title', 'Автобагажники') | autobagaz.ru</title>
 
         <link rel="icon" href="{{ asset('favicon.ico') }}">
-        <link rel="stylesheet" href="{{ asset('css/autobagaz.css') }}">
-        <link rel="stylesheet" href="{{ asset('src/fa/css/font-awesome.min.css') }}">
-        <link rel="stylesheet" href="{{ asset('css/home.css') }}?v={{ filemtime(public_path('css/home.css')) }}">
-        <link rel="stylesheet" href="{{ asset('css/catalog.css') }}?v={{ filemtime(public_path('css/catalog.css')) }}">
-        <link rel="stylesheet" href="{{ asset('css/admin-toolbar.css') }}">
+        <x-storefront-styles />
         <x-metrika :checkout-goal="$checkoutGoal ?? null" />
         <x-storefront-noscript />
     </head>
@@ -94,17 +90,12 @@
 
         <div class="wrapper {{ $hasCategoryMenu ? 'wrapper--with-categories' : 'wrapper--page' }}">
             @if ($hasCategoryMenu)
-                <aside class="catalog-sidebar" aria-label="Навигация по каталогу">
-                    <details class="catalog-sidebar__section" data-catalog-sidebar-section open>
-                        <summary>☰ Категории</summary>
-                        <nav class="catalog-sidebar__categories" aria-label="Категории каталога">
-                            <a href="{{ route('catalog.autobagazhniki.index') }}" class="left-nav__link {{ request()->routeIs('catalog.autobagazhniki.*') ? 'left-nav__link--active' : '' }}" @if (request()->routeIs('catalog.autobagazhniki.*')) aria-current="page" @endif>Автобагажники</a>
-                            <a href="{{ route('catalog.auto-boxes.index') }}" class="left-nav__link {{ request()->routeIs('catalog.auto-boxes.*') ? 'left-nav__link--active' : '' }}" @if (request()->routeIs('catalog.auto-boxes.*')) aria-current="page" @endif>Автомобильные боксы</a>
-                            <a href="{{ route('catalog.bike-racks.index') }}" class="left-nav__link {{ request()->routeIs('catalog.bike-racks.*') ? 'left-nav__link--active' : '' }}" @if (request()->routeIs('catalog.bike-racks.*')) aria-current="page" @endif>Велокрепления</a>
-                            <a href="{{ route('catalog.ski-racks.index') }}" class="left-nav__link {{ request()->routeIs('catalog.ski-racks.*') ? 'left-nav__link--active' : '' }}" @if (request()->routeIs('catalog.ski-racks.*')) aria-current="page" @endif>Крепления для лыж и сноубордов</a>
-                        </nav>
-                    </details>
-                </aside>
+                <x-catalog-sidebar>
+                    <a href="{{ route('catalog.autobagazhniki.index') }}" class="left-nav__link {{ request()->routeIs('catalog.autobagazhniki.*') ? 'left-nav__link--active' : '' }}" @if (request()->routeIs('catalog.autobagazhniki.*')) aria-current="page" @endif>Автобагажники</a>
+                    <a href="{{ route('catalog.auto-boxes.index') }}" class="left-nav__link {{ request()->routeIs('catalog.auto-boxes.*') ? 'left-nav__link--active' : '' }}" @if (request()->routeIs('catalog.auto-boxes.*')) aria-current="page" @endif>Автомобильные боксы</a>
+                    <a href="{{ route('catalog.bike-racks.index') }}" class="left-nav__link {{ request()->routeIs('catalog.bike-racks.*') ? 'left-nav__link--active' : '' }}" @if (request()->routeIs('catalog.bike-racks.*')) aria-current="page" @endif>Велокрепления</a>
+                    <a href="{{ route('catalog.ski-racks.index') }}" class="left-nav__link {{ request()->routeIs('catalog.ski-racks.*') ? 'left-nav__link--active' : '' }}" @if (request()->routeIs('catalog.ski-racks.*')) aria-current="page" @endif>Крепления для лыж и сноубордов</a>
+                </x-catalog-sidebar>
             @endif
 
             <main class="wrapper__content">

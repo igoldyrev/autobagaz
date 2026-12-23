@@ -27,31 +27,34 @@
 
             @include('admin.partials.help', ['title' => 'Как устроен справочник автомобилей', 'text' => 'Данные заполняются по порядку: марка → модель → поколение → конфигурация. Именно конечная конфигурация с кузовом и типом крыши выбирается в подборе и группах применяемости.', 'items' => ['Поиск на этой странице проверяет название и адрес марки.', 'Привязка к разделам каталога определяет, где марка доступна пользователю.', 'Скрытие марки сохраняет всю вложенную структуру, но убирает её с сайта.']])
 
-            <form class="toolbar" method="GET">
+            <form class="toolbar catalog-filters" method="GET">
+                @include('admin.compatibility-quality.filters')
+
                 <label class="visually-hidden" for="search">Поиск марки</label>
                 <input id="search" name="search" type="search" value="{{ request('search') }}" placeholder="Поиск по названию или URL">
                 <button class="button button--secondary" type="submit">Найти</button>
-                @if (request()->filled('search'))
+                @if (request()->anyFilled(['search', 'status', 'reason']))
                     <a class="text-link" href="{{ route('admin.vehicles.vehicle-makes.index') }}">Сбросить</a>
                 @endif
             </form>
 
-            <div class="table-wrap">
-                <table class="admin-table">
+            <div class="table-wrap processing-table-wrap">
+                <table class="admin-table processing-table catalog-table">
                     <thead>
                         <tr>
                             <th>Марка</th>
                             <th>URL</th>
                             <th>Моделей</th>
                             <th>Разделы каталога</th>
-                            <th>Статус</th>
+                            <th>Активность</th>
+                            <th>В каталоге</th>
                             <th><span class="visually-hidden">Действия</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($vehicleMakes as $vehicleMake)
                             <tr>
-                                <td>
+                                <td class="catalog-wide">
                                     <div class="entity-title">
                                         @if ($vehicleMake->image_path)
                                             <img src="{{ asset($vehicleMake->image_path) }}" alt="" width="48" height="48">
@@ -61,13 +64,13 @@
                                         <strong>{{ $vehicleMake->name }}</strong>
                                     </div>
                                 </td>
-                                <td><code>{{ $vehicleMake->slug }}</code></td>
-                                <td>
+                                <td data-label="URL"><code>{{ $vehicleMake->slug }}</code></td>
+                                <td data-label="Моделей">
                                     <a class="text-link" href="{{ route('admin.vehicles.vehicle-models.index', $vehicleMake) }}">
                                         {{ $vehicleMake->models_count }}
                                     </a>
                                 </td>
-                                <td>
+                                <td data-label="Разделы каталога">
                                     <div class="entity-tags">
                                         @forelse ($vehicleMake->catalogCategories as $catalogSection)
                                             <span class="status status--active">{{ $catalogSection->name }}</span>
@@ -76,8 +79,9 @@
                                         @endforelse
                                     </div>
                                 </td>
-                                <td><span class="status {{ $vehicleMake->is_active ? 'status--active' : 'status--inactive' }}">{{ $vehicleMake->is_active ? 'Опубликована' : 'Скрыта' }}</span></td>
-                                <td>
+                                <td data-label="Активность"><span class="status {{ $vehicleMake->is_active ? 'status--active' : 'status--inactive' }}">{{ $vehicleMake->is_active ? 'Активна' : 'Отключена' }}</span></td>
+                                <td class="catalog-wide">@include('admin.compatibility-quality.visibility', ['row' => $catalog[$vehicleMake->id]])</td>
+                                <td class="catalog-wide catalog-actions">
                                     <div class="row-actions">
                                         <a class="text-link" href="{{ route('admin.vehicles.vehicle-models.index', $vehicleMake) }}">Модели</a>
                                         <a class="text-link" href="{{ route('admin.vehicles.vehicle-makes.edit', $vehicleMake) }}">Изменить</a>
@@ -85,7 +89,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="empty-state">Марки не найдены.</td></tr>
+                            <tr><td colspan="7" class="empty-state">Марки не найдены.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

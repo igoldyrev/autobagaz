@@ -15,7 +15,7 @@ class CustomerAnalytics
         'returning' => 'Вернувшиеся клиенты',
         'buyers' => 'Покупатели',
         'repeat' => 'Повторные покупатели',
-        'calls' => 'Заказали звонок',
+        'calls' => 'Оставили заявку на консультацию',
         'converted' => 'Оформили заказ после заявки',
         'purchased' => 'Совершили покупку после заявки',
         'pending' => 'Открытые заявки без заказа',
@@ -31,7 +31,7 @@ class CustomerAnalytics
         $activity = $this->history->records()->where('records.created_at', '>=', $start)->where('records.created_at', '<', $end);
         $clients = $this->clients($start, $end);
         $totals = (clone $clients)->selectRaw('count(*) as clients, count(first_call) as callers,
-            sum(is_new) as newcomers, sum(calls) as calls, sum(rentals) as rentals, sum(order_count) as orders,
+            sum(is_new) as newcomers, sum(calls) as calls, sum(selections) as selections, sum(installations) as installations, sum(rentals) as rentals, sum(order_count) as orders,
             sum(purchases) as purchases, sum(spent) as spent, sum(converted) as converted, sum(purchased) as purchased,
             sum(is_repeat) as repeat_buyers, sum(lost) as lost, sum(pending) as pending,
             count(case when purchases > 0 then 1 end) as buyers')->first();
@@ -60,7 +60,7 @@ class CustomerAnalytics
     {
         // Rank before applying the lower bound so earlier purchases and first contact are retained.
         $history = $this->history->records()->where('created_at', '<', $end)
-            ->select('customer_id', 'created_at', 'kind', 'status', 'payment_status', 'spent')
+            ->select('customer_id', 'created_at', 'kind', 'request_type', 'status', 'payment_status', 'spent')
             ->selectRaw('first_value(name) over (partition by customer_id order by created_at, kind, id) as contact_name,
                 min(created_at) over (partition by customer_id) as first_at,
                 count(case when spent > 0 then 1 end) over (partition by customer_id) as lifetime_purchases');
@@ -73,6 +73,8 @@ class CustomerAnalytics
             ->selectRaw("count(case when kind = 'order' then 1 end) as order_count,
                 count(case when kind = 'rental_request' then 1 end) as rentals,
                 count(case when kind = 'callback_request' then 1 end) as calls,
+                count(case when request_type = 'vehicle_selection' then 1 end) as selections,
+                count(case when request_type = 'installation' then 1 end) as installations,
                 min(case when kind = 'callback_request' then created_at end) as first_call,
                 max(case when kind = 'callback_request' and status in ('new','in_progress') then 1 else 0 end) as open_call,
                 max(case when kind = 'order' and status <> 'cancelled' and payment_status <> 'refunded' then created_at end) as last_order,

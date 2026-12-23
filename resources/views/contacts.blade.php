@@ -28,7 +28,7 @@
                 <div class="contacts-card__actions">
                     <a class="contacts-card__action contacts-card__action--primary" href="tel:+73422889929"><i class="fa fa-phone" aria-hidden="true"></i> Позвонить</a>
                     <a class="contacts-card__action" href="mailto:autobagaz@yandex.ru"><i class="fa fa-envelope" aria-hidden="true"></i> Написать</a>
-                    <a class="contacts-card__action" href="https://yandex.ru/maps/?text=%D0%9F%D0%B5%D1%80%D0%BC%D1%8C%2C%20%D1%83%D0%BB%D0%B8%D1%86%D0%B0%20%D0%94%D0%B7%D0%B5%D1%80%D0%B6%D0%B8%D0%BD%D1%81%D0%BA%D0%BE%D0%B3%D0%BE%2C%2015" target="_blank" rel="noopener noreferrer"><i class="fa fa-map-marker" aria-hidden="true"></i> Построить маршрут</a>
+                    <a class="contacts-card__action" href="https://yandex.ru/maps/?mode=routes&amp;rtext=~58.009168%2C56.184819&amp;ruri=~ymapsbm1%3A%2F%2Forg%3Foid%3D64644902681" target="_blank" rel="noopener noreferrer"><i class="fa fa-map-marker" aria-hidden="true"></i> Построить маршрут</a>
                 </div>
             </section>
 

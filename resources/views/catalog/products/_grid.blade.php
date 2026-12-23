@@ -68,6 +68,8 @@
                             ? 'Не подходит для выбранного автомобиля'
                             : 'Совместимость пока не подтверждена' }}
                     </span>
+                @elseif ($selectedVehicle && ! $matchingRoofRack && ($box || $product->bikeRack || $product->skiRack))
+                    <span class="product-card__compatibility product-card__compatibility--conditional">Уточните совместимость креплений перед покупкой</span>
                 @elseif ($selectedVehicle)
                     <span class="product-card__compatibility">
                         <span aria-hidden="true">✓</span>

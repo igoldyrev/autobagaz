@@ -5,11 +5,15 @@ import vm from 'node:vm';
 
 const script = readFileSync(new URL('../../public/js/vehicle-picker.js', import.meta.url), 'utf8');
 
-function pickerWithModels(models) {
+function pickerWithModels(models, empty = false, selectedConfiguration = null) {
     class Field {
         value = '';
         disabled = false;
         options = [];
+        dataset = {};
+        label = {};
+        closest() { return this.label; }
+        get selectedOptions() { return [this.options.find((item) => item.value === this.value) ?? { text: 'Zeekr' }]; }
         listeners = {};
         replaceChildren(...options) {
             this.options = options;
@@ -19,12 +23,13 @@ function pickerWithModels(models) {
         addEventListener(event, callback) { this.listeners[event] = callback; }
     }
     const elements = Object.fromEntries([
-        'make', 'model', 'bodywork', 'mounting', 'configuration-input', 'submit', 'status',
+        'make', 'model', 'bodywork', 'mounting', 'configuration-input', 'year', 'submit', 'status', 'help',
     ].map((name) => [name, new Field()]));
+    elements.year.value = '2024';
     const requests = [];
     const picker = {
-        dataset: {},
-        querySelector: (selector) => elements[selector.slice('[data-vehicle-'.length, -1)],
+        dataset: { selectedConfiguration },
+        querySelector: (selector) => selector === '[name="vehicle_year"]' ? elements.year : elements[selector.slice('[data-vehicle-'.length, -1)],
     };
     vm.runInNewContext(script, {
         document: {
@@ -36,7 +41,7 @@ function pickerWithModels(models) {
             requests.push(url);
             return {
                 ok: true,
-                json: async () => url.includes('/models?') ? models : [{
+                json: async () => url.includes('/models?') ? models : empty ? [] : [{
                     id: 1546,
                     bodywork: { key: 'minivan-2022', label: 'Минивэн — 2022–н.в.' },
                     mounting: { label: 'Гладкая крыша' },
@@ -80,4 +85,33 @@ test('make without models leaves dependent controls disabled', async () => {
     assert.equal(elements.model.disabled, true);
     assert.equal(elements.bodywork.disabled, true);
     assert.equal(elements.submit.disabled, true);
+});
+
+test('a model with no configurations offers manual selection and clears stale data', async () => {
+    const { elements } = pickerWithModels([{ id: 873, name: '009' }], true);
+    elements.make.value = '85';
+    await elements.make.listeners.change();
+    assert.equal(elements.submit.hidden, true);
+    assert.equal(elements.bodywork.label.hidden, true);
+    assert.equal(elements.mounting.label.hidden, true);
+    assert.equal(elements.help.dataset.model, '009');
+    assert.equal(elements.help.dataset.configuration, '');
+    elements.make.value = '';
+    await elements.make.listeners.change();
+    assert.equal(elements.help.dataset.model, '');
+    assert.equal(elements.submit.hidden, false);
+    assert.equal(elements.bodywork.label.hidden, false);
+    assert.equal(elements.mounting.label.hidden, false);
+});
+
+test('only the saved configuration keeps its year on both submit and consultation', async () => {
+    const { elements } = pickerWithModels([{ id: 873, name: '009' }], false, '1546');
+    elements.make.value = '85';
+    await elements.make.listeners.change();
+    assert.equal(elements.help.dataset.year, '2024');
+    assert.equal(elements.year.value, '2024');
+    elements.make.value = '';
+    await elements.make.listeners.change();
+    assert.equal(elements.help.dataset.year, '');
+    assert.equal(elements.year.value, '');
 });

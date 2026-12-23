@@ -71,7 +71,8 @@ class AdminVehicleDirectoryTest extends TestCase
 
         $this->get(route('catalog.autobagazhniki.index'))
             ->assertOk()
-            ->assertSee('Новая Марка');
+            ->assertDontSee('Новая Марка');
+        $this->get(route('catalog.vehicle-fitment.index'))->assertOk()->assertSee('Новая Марка');
     }
 
     public function test_administrator_can_edit_and_hide_vehicle_make(): void

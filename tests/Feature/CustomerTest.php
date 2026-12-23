@@ -37,8 +37,8 @@ class CustomerTest extends TestCase
         Mail::fake();
         $data = ['callback_token' => (string) Str::uuid(), 'name' => 'Дарья', 'phone' => '8 (912) 345-67-89',
             'personal_data_consent' => 1, 'consent_version' => PersonalDataConsent::VERSION];
-        $this->post(route('callback.store'), $data)->assertSessionHas('callback_success');
-        $this->post(route('callback.store'), $data)->assertSessionHas('callback_success');
+        $this->post(route('callback.store'), $data)->assertSessionHas('callback_success')->assertSessionHas('metrika_goal', 'callback_sent');
+        $this->post(route('callback.store'), $data)->assertSessionHas('callback_success')->assertSessionMissing('metrika_goal');
         $first = CallbackRequest::sole();
         $this->post(route('callback.store'), [...$data, 'callback_token' => (string) Str::uuid(), 'phone' => '9123456789'])
             ->assertSessionHas('callback_success');

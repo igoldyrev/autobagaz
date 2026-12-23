@@ -1,7 +1,7 @@
 @extends('layouts.catalog')
 
 @section('title', $product->meta_title ?: $product->name)
-@section('meta_description', $product->meta_description ?: str($product->description)->stripTags()->limit(155))
+@section('meta_description', app(\App\Support\Seo::class)->productDescription($product))
 
 @section('content')
     <x-breadcrumbs :items="[

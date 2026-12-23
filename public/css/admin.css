@@ -226,6 +226,12 @@ body:has(.dashboard-title, .table-wrap, .product-editor, .admin-order-page) { mi
 .toolbar__filter-row select { width: 100%; min-width: 0; }
 .toolbar__search-row { display: flex; align-items: center; gap: 10px; }
 .toolbar__search-row input { width: min(100%, 480px); }
+.catalog-filters { flex-wrap: wrap; }
+.catalog-filters select, .catalog-filters input { min-width: 0; max-width: 100%; }
+.catalog-filters input { flex: 1 1 180px; }
+.catalog-report .toolbar__filter-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.catalog-report select { grid-column: span 2; }
+.catalog-report select:is([name=status], [name=reason]) { grid-column: span 3; }
 .activity-filters { flex-wrap: wrap; }
 .activity-filters label { display: grid; gap: 4px; color: #69717c; font-size: 11px; font-weight: 700; }
 .activity-filters label input { width: 160px; }
@@ -635,6 +641,8 @@ a.product-section-card:hover { border-color: #df4b1f; box-shadow: 0 14px 34px rg
 .processing-table--callbacks .processing-table__status { width: 18%; }
 .processing-table--callbacks .processing-table__assignee { width: 20%; }
 .processing-table--callbacks .processing-table__customer { width: 50%; }
+.consultation-type { display: block; width: fit-content; margin: 5px 0; padding: 3px 8px; border-radius: 6px; background: #e8f4ec; color: #195835; font-size: 12px; font-weight: 650; }
+.consultation-vehicle { display: block; margin-bottom: 4px; color: #445164; font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 960px) {
     .admin-content.processing-table-page { width: calc(100% - 32px); }
     .processing-table-wrap { overflow: hidden; border: 0; border-radius: 0; background: transparent; }
@@ -803,3 +811,58 @@ a.product-section-card:hover { border-color: #df4b1f; box-shadow: 0 14px 34px rg
 .analytics-bar meter { width: 100%; min-width: 0; height: 18px; }
 .analytics-bar meter::-webkit-meter-optimum-value { background: #df4b1f; }
 .analytics-bar meter::-moz-meter-bar { background: #df4b1f; }
+
+/* Наполнение каталога и справочники автомобилей */
+.catalog-summary .text-link { display: block; padding: 9px 0; font-weight: 650; }
+.catalog-summary td { padding-block: 0; }
+.catalog-summary tbody tr:last-child { background: #f5f8fc; }
+.catalog-short { display: none; }
+.catalog-reasons { gap: 10px; margin: 14px 0 28px; }
+.catalog-reasons .quality-metric { grid-template-columns: auto 1fr; align-items: center; min-height: 0; padding: 14px; gap: 4px 14px; }
+.catalog-reasons strong { grid-row: span 2; color: #646f7b; font-size: 24px; }
+.catalog-reasons .quality-metric--warning strong { color: #994209; }
+.catalog-reasons .quality-metric > span { font-size: 14px; }
+.catalog-table { table-layout: auto; }
+.catalog-table .entity-title, .catalog-table .entity-tags { min-width: 0; }
+.catalog-table .status { max-width: 100%; white-space: normal; }
+.catalog-table .catalog-status--visible { color: #17663a; background: #e7f6ed; }
+.catalog-table .catalog-status--excluded { color: #565e69; background: #eceef1; }
+.catalog-detail { margin-top: 5px; }
+.catalog-actions, .catalog-actions .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 6px; white-space: normal; }
+.catalog-table td.catalog-actions { display: table-cell; }
+.catalog-actions .text-link { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin-top: 5px; padding: 6px 10px; border-radius: 7px; background: #edf4fb; font-size: 13px; font-weight: 600; }
+.catalog-actions .text-link:hover, .catalog-actions .text-link:focus-visible { background: #dceafa; }
+@media (min-width: 961px) {
+    .catalog-table td:has(.catalog-detail) { min-width: 174px; }
+    .catalog-table td.catalog-actions { min-width: 98px; }
+    .catalog-table th, .catalog-table td[data-label], .catalog-actions .text-link { overflow-wrap: normal; }
+    .catalog-table [data-label="Годы"] { white-space: nowrap; }
+}
+@media (max-width: 960px) {
+    .catalog-wide { grid-column: 1 / -1; }
+    .catalog-table td:first-child { font-size: 15px; font-weight: 650; border-bottom: 1px solid #eceef0; }
+    .catalog-table td[data-label]::before { color: #596675; }
+    .catalog-table .catalog-actions .text-link { min-height: 44px; padding: 8px 12px; }
+    .catalog-table td.catalog-actions { display: flex; padding-top: 0; }
+    .catalog-table td:has(.catalog-detail) { margin-top: 4px; background: #f7f9fc; border-radius: 8px; }
+    .catalog-filters select { flex: 1 1 auto; }
+}
+@media (max-width: 760px) {
+    .catalog-report .toolbar__filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .catalog-report select { grid-column: span 1; }
+    .catalog-report select[name=level],
+    .catalog-report .toolbar__filter-row:has(select[name=model] option:checked:not([value=""])) select { grid-column: 1 / -1; }
+    .catalog-report select:is([name=status], [name=reason]) { grid-column: 1 / -1; }
+    .catalog-report .toolbar__search-row { flex-direction: row; align-items: center; }
+    .catalog-report .toolbar__search-row .button { width: auto; flex: 1; }
+    .catalog-report select, .catalog-filters select, .catalog-filters input { min-height: 44px; padding-inline: 8px; }
+    .catalog-filters select { width: 100%; }
+    .catalog-summary .catalog-long { display: none; }
+    .catalog-summary .catalog-short { display: inline; }
+    .catalog-summary th, .catalog-summary td { padding: 0 3px; text-align: center; }
+    .catalog-summary th { padding-block: 8px; font-size: 11px; letter-spacing: 0; text-transform: none; }
+    .catalog-summary th:first-child { text-align: left; padding-left: 7px; }
+    .catalog-summary .text-link { line-height: 26px; }
+    .catalog-reasons .quality-metric { padding: 10px 12px; }
+    .catalog-reasons strong { min-width: 44px; text-align: center; }
+}
