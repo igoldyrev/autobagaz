@@ -75,6 +75,11 @@
     @endif
 
     @if (auth()->user()->isSuperAdmin())
+        <div class="admin-section-nav__heading">Продвижение</div>
+        <a href="{{ route('admin.seo.index') }}" @if (request()->routeIs('admin.seo.*')) aria-current="page" @endif title="SEO">
+            @include('admin.partials.icon', ['icon' => 'chart'])
+            <span>SEO</span>
+        </a>
         <div class="admin-section-nav__heading">Система</div>
         <a href="{{ route('admin.users.index') }}" @if (request()->routeIs('admin.users.*', 'admin.activity.*')) aria-current="page" @endif title="Пользователи">
             @include('admin.partials.icon', ['icon' => 'users'])

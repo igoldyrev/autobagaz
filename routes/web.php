@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\RentalRequestController;
 use App\Http\Controllers\Admin\RentalServiceController;
 use App\Http\Controllers\Admin\RoofRackManufacturerController;
 use App\Http\Controllers\Admin\RoofRackProductController;
+use App\Http\Controllers\Admin\SeoDashboardController;
 use App\Http\Controllers\Admin\SkiRackManufacturerController;
 use App\Http\Controllers\Admin\SkiRackProductController;
 use App\Http\Controllers\Admin\StockController;
@@ -106,6 +107,8 @@ Route::middleware(['auth', 'auth.session', 'admin', 'admin.presence', 'admin.act
     });
 
     Route::middleware('super_admin')->group(function () {
+        Route::get('seo', [SeoDashboardController::class, 'index'])->name('seo.index');
+        Route::post('seo/refresh', [SeoDashboardController::class, 'refresh'])->name('seo.refresh');
         Route::get('activity', AdminActivityController::class)->name('activity.index');
         Route::delete('users/{user}/sessions', UserSessionController::class)->name('users.sessions.destroy');
     });

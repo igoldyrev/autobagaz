@@ -59,6 +59,8 @@
     } elseif (str_starts_with($routeName, 'admin.compatibility-overrides.')) {
         $items[] = ['label' => 'Совместимость', 'url' => route('admin.fitments.index')];
         $items[] = ['label' => 'Исключения совместимости', 'url' => route('admin.compatibility-overrides.index')];
+    } elseif ($routeName === 'admin.seo.index') {
+        $items[] = ['label' => 'SEO', 'url' => null];
     } elseif (str_starts_with($routeName, 'admin.users.')) {
         $items[] = ['label' => 'Пользователи', 'url' => route('admin.users.index')];
     } elseif (str_starts_with($routeName, 'admin.customers.')) {

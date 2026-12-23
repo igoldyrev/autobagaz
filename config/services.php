@@ -52,6 +52,11 @@ return [
         'secret_key' => env('YOOKASSA_SECRET_KEY'),
     ],
 
+    'yandex_seo' => [
+        'token' => env('YANDEX_SEO_TOKEN'),
+        'token_file' => env('YANDEX_SEO_TOKEN_FILE'),
+    ],
+
     'yandex_metrika' => [
         'counter_id' => (int) env('YANDEX_METRIKA_COUNTER_ID', 112719345),
     ],

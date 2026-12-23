@@ -24,6 +24,9 @@
         @case('car')
             <path d="m3 11 2.5-6h13l2.5 6v8h-3v-2H6v2H3zm0 0h18M6 14h2m8 0h2"/>
             @break
+        @case('chart')
+            <path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6"/>
+            @break
         @case('link')
             <path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/>
             @break
