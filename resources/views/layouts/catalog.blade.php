@@ -40,7 +40,7 @@
         @include('admin.partials.site-toolbar')
         <x-callback-widget />
 
-        <div class="site-topbar">
+        <div class="site-topbar site-topbar--holiday">
             <div class="site-topbar__content">
                 <span>📍 Пермь, ул. Дзержинского, 15</span>
                 <span>Пн–Пт 10:00–19:00 · Сб–Вс 10:00–18:00</span>
@@ -69,8 +69,9 @@
         <header class="header">
             <div class="header__wrap">
                 <div class="header__logo">
-                    <a href="{{ route('home') }}" aria-label="Автобагаж — главная">
+                    <a href="{{ route('home') }}" class="header__logo-link--holiday" aria-label="Автобагаж — главная">
                         <img src="{{ asset('src/common.blocks/header/img/logo.jpg') }}" class="header__img" alt="Автобагаж">
+                        <span class="header__holiday-decoration" aria-hidden="true"><span class="header__holiday-hat"></span></span>
                     </a>
                 </div>
                 <nav class="header-navigation" aria-label="Основная навигация">
